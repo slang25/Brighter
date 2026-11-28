@@ -80,7 +80,7 @@ public class SnsSchedulingRequestAsyncTest : IDisposable
         var awsScheduler = await _scheduler.GetScheduleAsync(new GetScheduleRequest { Name = id });
         Assert.NotNull(awsScheduler);
 
-        await Task.Delay(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
@@ -123,6 +123,8 @@ public class SnsSchedulingRequestAsyncTest : IDisposable
 
         var awsScheduler = await _scheduler.GetScheduleAsync(new GetScheduleRequest { Name = id });
         Assert.NotNull(awsScheduler);
+
+        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)

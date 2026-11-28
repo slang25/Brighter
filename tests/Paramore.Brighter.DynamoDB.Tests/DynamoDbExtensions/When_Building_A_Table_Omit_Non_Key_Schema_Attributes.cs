@@ -44,15 +44,7 @@ namespace Paramore.Brighter.DynamoDB.Tests.DynamoDbExtensions
             Assert.Contains(tableRequest.AttributeDefinitions, attr => attr.AttributeName == "LocalSecondaryRangeKey" && attr.AttributeType == ScalarAttributeType.S);
         }
 
-        private AmazonDynamoDBClient CreateClient()
-        {
-            var credentials = new BasicAWSCredentials("FakeAccessKey", "FakeSecretKey");
-
-            var clientConfig = new AmazonDynamoDBConfig();
-            clientConfig.ServiceURL = "http://localhost:8000";
-
-            return new AmazonDynamoDBClient(credentials, clientConfig);
-        }
+        private AmazonDynamoDBClient CreateClient() => DynamoDbTestEnvironment.CreateClient();
 
         [DynamoDBTable("MyEntity")]
         private sealed class DynamoDbEntity

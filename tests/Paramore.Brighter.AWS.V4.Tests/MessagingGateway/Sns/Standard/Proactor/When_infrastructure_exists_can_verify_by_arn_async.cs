@@ -49,7 +49,7 @@ public class AwsValidateInfrastructureByArnTestsAsync : IAsyncDisposable, IDispo
             new MessageBody(JsonSerializer.Serialize((object)_myCommand, JsonSerialisationOptions.Options))
         );
 
-        (AWSCredentials credentials, RegionEndpoint region) = CredentialsChain.GetAwsCredentials();
+        (AWSCredentials credentials, RegionEndpoint region) = AwsTestEnvironment.GetAwsCredentials();
         var awsConnection = GatewayFactory.CreateFactory(credentials, region);
 
         _channelFactory = new ChannelFactory(awsConnection);

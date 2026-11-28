@@ -40,7 +40,7 @@ public class LargeMessagePayloadWrapTests : IAsyncLifetime
         _myCommand = new MyLargeCommand(6000);
 
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddAwsTestHttpClient();
         var provider = services.BuildServiceProvider();
         var httpClientFactory = provider.GetRequiredService<IHttpClientFactory>();
 
@@ -49,7 +49,7 @@ public class LargeMessagePayloadWrapTests : IAsyncLifetime
         _luggageStore = new S3LuggageStore(new S3LuggageOptions(GatewayFactory.CreateS3Connection(), _bucketName)
         {
             HttpClientFactory = httpClientFactory,
-            BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate(),
+            BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate(),
             ACLs = S3CannedACL.Private,
             Tags = [new Tag { Key = "BrighterTests", Value = "S3LuggageUploadTests" }],
         });

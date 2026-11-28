@@ -52,13 +52,14 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
 
+    private readonly TimeControlledAws _aws = TimeControlledAws.Create();
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
 
     public SqsBudgetMinusOneNeverRejectsProactorTests()
     {
-        _awsConnection = GatewayFactory.CreateFactory();
+        _awsConnection = _aws.Connection;
         _channelFactory = new ChannelFactory(_awsConnection);
     }
 
@@ -140,12 +141,13 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
         // dispatch count stays at 1 and the DLQ receives the message — the test then fails on
         // the "dispatch count > 3" assertion.
         var pump = _deferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+        pump.PumpTimeProvider = _aws.TimeProvider;
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
-        await Task.Delay(TimeSpan.FromSeconds(60));
+        await _aws.ElapseAsync(TimeSpan.FromSeconds(60));
 
         channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
-        await pumping;
+        await _aws.WhileTimePassesAsync(pumping);
 
         var key = ConformanceDeferredPump.KeyOf(message);
         var dispatchCount = _deferredPump.GetDispatchCount(key);
@@ -155,7 +157,7 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
             $"Expected dispatch count > 3 after 60 s with requeueCount: -1, but was {dispatchCount}");
 
         // No DeliveryError rejection was issued — the Brighter DLQ must be empty
-        var dlqMessage = await dlqChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000));
+        var dlqMessage = await _aws.WhileTimePassesAsync(dlqChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000)));
 
         Assert.Equal(MessageType.MT_NONE, dlqMessage.Header.MessageType);
     }

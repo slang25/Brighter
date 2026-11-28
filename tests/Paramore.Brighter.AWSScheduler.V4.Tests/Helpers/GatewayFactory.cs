@@ -8,13 +8,13 @@ public class GatewayFactory
 {
     public static AWSMessagingGatewayConnection CreateFactory()
     {
-        var (credentials, region) = CredentialsChain.GetAwsCredentials();
+        var (credentials, region) = AwsTestEnvironment.GetAwsCredentials();
         return CreateFactory(credentials, region, config => { });
     }
 
     public static AWSMessagingGatewayConnection CreateFactory(Action<ClientConfig> clientConfig)
     {
-        var (credentials, region) = CredentialsChain.GetAwsCredentials();
+        var (credentials, region) = AwsTestEnvironment.GetAwsCredentials();
         return CreateFactory(credentials, region, clientConfig);
     }
 
@@ -27,12 +27,7 @@ public class GatewayFactory
             cfg =>
             {
                 config?.Invoke(cfg);
-
-                /*var serviceURL = Environment.GetEnvironmentVariable("AWS_SERVICE_URL");
-                if (!string.IsNullOrWhiteSpace(serviceURL))
-                {
-                    cfg.ServiceURL = serviceURL;
-                }*/
+                AwsTestEnvironment.UseInMemoryCloud(cfg);
             });
     }
 }

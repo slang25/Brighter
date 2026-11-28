@@ -17,7 +17,7 @@ public class S3LuggageUploadMissingParametersTests
     public S3LuggageUploadMissingParametersTests()
     {
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddAwsTestHttpClient();
         var provider = services.BuildServiceProvider();
         
         _httpClientFactory = provider.GetRequiredService<IHttpClientFactory>();
@@ -79,7 +79,7 @@ public class S3LuggageUploadMissingParametersTests
             var store = new S3LuggageStore(new S3LuggageOptions(GatewayFactory.CreateS3Connection(), _bucketName)
             {
                 HttpClientFactory = _httpClientFactory,
-                BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate() 
+                BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate() 
             });
             await store.EnsureStoreExistsAsync();
         });
