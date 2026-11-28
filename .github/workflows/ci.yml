@@ -10,11 +10,11 @@ name: CI
 
 on:
   push:
-    branches: [ master, release/9X ]
+    branches: [ master, release/9X, ci-speedup-baseline, ci-workflow-speedup ]
     tags:
       - '*.*.*'
   pull_request:
-    branches: [ master, release/9X ]
+    branches: [ master, release/9X, ci-speedup-baseline, ci-workflow-speedup ]
   
 env:
  # Stop wasting time caching packages
@@ -141,7 +141,7 @@ jobs:
           name: nuget packages
           path: "**/*.nupkg"
       - name: Push to GitHub Feed
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && github.repository_owner == 'BrighterCommand' }}
         run: dotnet nuget push **/*.nupkg --source https://nuget.pkg.github.com/${REPOSITORY_OWNER}/index.json --api-key ${GITHUB_TOKEN} --skip-duplicate
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
