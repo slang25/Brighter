@@ -99,10 +99,9 @@ jobs:
           key: Linux-nuget-${{ hashFiles('**/Directory.Packages.props') }}
           restore-keys: |
             Linux-nuget-
-      # Static graph evaluation reads all the solution's projects in one pass instead of one
-      # evaluation per project, which is most of the cost of restoring a solution this size.
+      # Restores with static graph evaluation, which Directory.Solution.props turns on.
       - name: Restore
-        run: dotnet restore -p:RestoreUseStaticGraphEvaluation=true
+        run: dotnet restore
       - name: Build
         run: dotnet build --configuration Release --no-restore
       # The generator's own tests include the audit that compares the Generated/ tree with what

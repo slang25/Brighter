@@ -1,0 +1,9 @@
+<Project>
+  <!-- Restoring the solution reads RestoreUseStaticGraphEvaluation from here, not from any
+       Directory.Build.props. Static graph evaluation reads every project in one pass instead of
+       one evaluation per project, which is most of the cost of restoring a solution this size.
+       tests/Directory.Build.props sets it too, for restoring a single test project. -->
+  <PropertyGroup>
+    <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
+  </PropertyGroup>
+</Project>
