@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsFifo.Proactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsFifo")]
+
 public class WhenRejectingMessageWithUnacceptableAndNoInvalidChannelShouldFallbackToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

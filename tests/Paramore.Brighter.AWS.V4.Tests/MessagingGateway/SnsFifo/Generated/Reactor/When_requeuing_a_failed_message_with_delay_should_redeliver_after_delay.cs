@@ -13,7 +13,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsFifo.Reactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("SnsFifo")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

@@ -18,7 +18,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsStandard.Proactor;
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("Sns")]
+
 public class WhenNackingAMessageItShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

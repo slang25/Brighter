@@ -48,7 +48,6 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Reactor;
 /// <c>true</c> → <c>SqsMessageCreator</c>; <c>false</c> → <c>SqsInlineMessageCreator</c>.
 /// </summary>
 [Trait("Category", "AWS")]
-[Collection("SqsStandard")]
 public class SqsNativeRedriveLimitBelowBudgetReactorTests : IDisposable, IAsyncDisposable
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();

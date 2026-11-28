@@ -9,7 +9,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsStandard.Reactor;
 
 [Trait("Category", "Sns")]
-[Collection("Sns")]
+
 public class WhenRequeuingAFailedMessageShouldBeRedelivered : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
