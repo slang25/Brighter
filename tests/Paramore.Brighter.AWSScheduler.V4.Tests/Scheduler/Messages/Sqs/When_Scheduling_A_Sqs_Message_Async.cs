@@ -11,6 +11,7 @@ namespace Paramore.Brighter.AWSScheduler.V4.Tests.Scheduler.Messages.Sqs;
 public class SqsSchedulingAsyncMessageTest : IAsyncDisposable
 {
     private readonly ContentType _contentType = new(MediaTypeNames.Text.Plain);
+    private readonly DateTimeOffset _createdAtToTheMillisecond = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     private const int BufferSize = 3;
     private readonly SqsMessageProducer _messageProducer;
     private readonly SqsMessageConsumer _consumer;
@@ -53,7 +54,7 @@ public class SqsSchedulingAsyncMessageTest : IAsyncDisposable
         var routingKey = new RoutingKey(_queueName);
         var message = new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
-                correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
+                correlationId: Guid.NewGuid().ToString(), contentType: _contentType, timeStamp: _createdAtToTheMillisecond),
             new MessageBody("test content one", _contentType)
         );
 

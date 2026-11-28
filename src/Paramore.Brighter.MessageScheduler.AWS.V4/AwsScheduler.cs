@@ -414,7 +414,7 @@ public class AwsScheduler(
 #pragma warning disable CS0618 // Preserve the legacy message type for transport compatibility.
             [HeaderNames.MessageType] = new { StringValue = message.Header.MessageType.ToString(), DataType = "String" },
 #pragma warning restore CS0618
-            [HeaderNames.Timestamp] = new { StringValue = Convert.ToString(message.Header.TimeStamp), DataType = "String" },
+            [HeaderNames.Timestamp] = new { StringValue = message.Header.TimeStamp.ToRfc3339(), DataType = "String" },
             [HeaderNames.CorrelationId] = new { StringValue = message.Header.CorrelationId.Value, DataType = "String" }
         };
 
@@ -492,7 +492,7 @@ public class AwsScheduler(
 #pragma warning disable CS0618 // Preserve the legacy message type for transport compatibility.
             [HeaderNames.MessageType] = new { StringValue = message.Header.MessageType.ToString(), DataType = "String" },
 #pragma warning restore CS0618
-            [HeaderNames.Timestamp] = new { StringValue = Convert.ToString(message.Header.TimeStamp), DataType = "String" }
+            [HeaderNames.Timestamp] = new { StringValue = message.Header.TimeStamp.ToRfc3339(), DataType = "String" }
         };
 
         if (!RoutingKey.IsNullOrEmpty(message.Header.ReplyTo))
