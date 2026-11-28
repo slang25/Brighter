@@ -16,8 +16,8 @@ namespace Paramore.Brighter.AWSScheduler.V4.Tests.TestDoubles;
 /// <summary>
 /// The EventBridge Scheduler operations Brighter uses, over the service's REST-JSON protocol, for an
 /// <see cref="InMemoryAwsCloud"/>, which does not emulate the service. Schedules do not fire on their own:
-/// <see cref="FireSchedulesDueByAsync"/> runs the targets of those due by a given time, as the real service would
-/// once that time came, through the cloud's SQS and SNS.
+/// <see cref="FireScheduleIfDueByAsync"/> runs a schedule's target if it is due by a given time, as the real service
+/// would once that time came, through the cloud's SQS and SNS.
 /// </summary>
 /// <remarks>
 /// Only one-time <c>at(...)</c> schedules whose target is the SQS <c>SendMessage</c> or SNS <c>Publish</c> universal
@@ -32,11 +32,11 @@ internal sealed class FakeEventBridgeScheduler(InMemoryAwsCloud cloud) : HttpMes
     private readonly ConcurrentDictionary<string, bool> _groups = new() { [DefaultGroup] = true };
     private readonly ConcurrentDictionary<(string Group, string Name), JsonObject> _schedules = new();
 
-    public async Task FireSchedulesDueByAsync(DateTimeOffset time)
+    public async Task FireScheduleIfDueByAsync(string name, DateTimeOffset time)
     {
         foreach (var (key, schedule) in _schedules)
         {
-            if (AtOf(schedule) <= time && _schedules.TryRemove(key, out _))
+            if (key.Name == name && AtOf(schedule) <= time && _schedules.TryRemove(key, out _))
             {
                 await RunTargetAsync(schedule["Target"]!.AsObject());
             }

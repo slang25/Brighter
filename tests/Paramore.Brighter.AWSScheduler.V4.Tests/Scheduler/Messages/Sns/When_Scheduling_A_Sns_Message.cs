@@ -35,7 +35,8 @@ public class SnsSchedulingMessageTest : IDisposable
             routingKey: routingKey,
             bufferSize: BufferSize,
             makeChannels: OnMissingChannel.Create,
-            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } })
+            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }),
+            topicAttributes: new SnsAttributes(tags: [new Tag { Key = "Environment", Value = "Test" }])
         ));
 
         //we want to access via a consumer, to receive multiple messages - we don't want to expose on channel
@@ -48,7 +49,7 @@ public class SnsSchedulingMessageTest : IDisposable
         _messageProducer.Send(new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
                 correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
-            new MessageBody("test content one")
+            new MessageBody("test content one", _contentType)
         ));
 
         _consumer.Purge();
@@ -66,13 +67,13 @@ public class SnsSchedulingMessageTest : IDisposable
         var message = new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
                 correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
-            new MessageBody("test content one")
+            new MessageBody("test content one", _contentType)
         );
 
         var scheduler = (IAmAMessageSchedulerSync)_factory.Create(null!);
-        scheduler.Schedule(message, TimeSpan.FromMinutes(1));
+        var id = scheduler.Schedule(message, TimeSpan.FromMinutes(1));
 
-        AwsTestEnvironment.WaitForScheduler(TimeSpan.FromMinutes(1));
+        AwsTestEnvironment.WaitForScheduler(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)

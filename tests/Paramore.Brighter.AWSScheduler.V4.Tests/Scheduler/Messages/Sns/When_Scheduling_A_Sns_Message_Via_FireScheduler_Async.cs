@@ -37,7 +37,8 @@ public class SnsSchedulingMessageViaFireSchedulerAsyncTest : IDisposable
             routingKey: routingKey,
             bufferSize: BufferSize,
             makeChannels: OnMissingChannel.Create,
-            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } })
+            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }),
+            topicAttributes: new SnsAttributes(tags: [new Tag { Key = "Environment", Value = "Test" }])
         ));
 
         //we want to access via a consumer, to receive multiple messages - we don't want to expose on channel
@@ -71,9 +72,9 @@ public class SnsSchedulingMessageViaFireSchedulerAsyncTest : IDisposable
         );
 
         var scheduler = (IAmAMessageSchedulerAsync)_factory.Create(null!);
-        await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
+        var id = await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
 
-        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(id, TimeSpan.FromMinutes(1));
         
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)

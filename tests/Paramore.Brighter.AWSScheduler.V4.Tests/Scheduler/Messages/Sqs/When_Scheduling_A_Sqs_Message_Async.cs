@@ -39,7 +39,7 @@ public class SqsSchedulingAsyncMessageTest : IAsyncDisposable
         //just for the tests, so create a new consumer from the properties
         _consumer = new SqsMessageConsumer(awsConnection, channel.Name.ToValidSQSQueueName(), BufferSize);
         _messageProducer = new SqsMessageProducer(awsConnection,
-            new SqsPublication { MakeChannels = OnMissingChannel.Create, QueueAttributes = new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }) });
+            new SqsPublication { ChannelName = new ChannelName(_queueName), MakeChannels = OnMissingChannel.Create, QueueAttributes = new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }) });
 
         _factory = new AwsSchedulerFactory(awsConnection, "brighter-scheduler")
         {
@@ -54,18 +54,18 @@ public class SqsSchedulingAsyncMessageTest : IAsyncDisposable
         var message = new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
                 correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
-            new MessageBody("test content one")
+            new MessageBody("test content one", _contentType)
         );
 
         var scheduler = (IAmAMessageSchedulerAsync)_factory.Create(null!)!;
-        await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
+        var id = await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
 
-        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = await _consumer.ReceiveAsync(TimeSpan.FromMinutes(1));
+            var messages = await _consumer.ReceiveAsync(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)

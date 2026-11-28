@@ -37,7 +37,8 @@ public class SnsSchedulingMessageViaFireSchedulerTest : IDisposable
             routingKey: routingKey,
             bufferSize: BufferSize,
             makeChannels: OnMissingChannel.Create,
-            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } })
+            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }),
+            topicAttributes: new SnsAttributes(tags: [new Tag { Key = "Environment", Value = "Test" }])
         ));
 
         //we want to access via a consumer, to receive multiple messages - we don't want to expose on channel
@@ -71,14 +72,14 @@ public class SnsSchedulingMessageViaFireSchedulerTest : IDisposable
         );
 
         var scheduler = (IAmAMessageSchedulerSync)_factory.Create(null!);
-        scheduler.Schedule(message, TimeSpan.FromMinutes(1));
+        var id = scheduler.Schedule(message, TimeSpan.FromMinutes(1));
 
-        AwsTestEnvironment.WaitForScheduler(TimeSpan.FromMinutes(1));
+        AwsTestEnvironment.WaitForScheduler(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = _consumer.Receive(TimeSpan.FromMinutes(1));
+            var messages = _consumer.Receive(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)

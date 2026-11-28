@@ -40,7 +40,8 @@ public class SnsSchedulingRequestAsyncTest : IDisposable
             routingKey: routingKey,
             bufferSize: BufferSize,
             makeChannels: OnMissingChannel.Create,
-            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } })
+            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }),
+            topicAttributes: new SnsAttributes(tags: [new SnsTag { Key = "Environment", Value = "Test" }])
         ));
 
         //we want to access via a consumer, to receive multiple messages - we don't want to expose on channel
@@ -80,12 +81,12 @@ public class SnsSchedulingRequestAsyncTest : IDisposable
         var awsScheduler = await _scheduler.GetScheduleAsync(new GetScheduleRequest { Name = id });
         Assert.NotNull(awsScheduler);
 
-        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = await _consumer.ReceiveAsync(TimeSpan.FromMinutes(1));
+            var messages = await _consumer.ReceiveAsync(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)
@@ -124,12 +125,12 @@ public class SnsSchedulingRequestAsyncTest : IDisposable
         var awsScheduler = await _scheduler.GetScheduleAsync(new GetScheduleRequest { Name = id });
         Assert.NotNull(awsScheduler);
 
-        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = await _consumer.ReceiveAsync(TimeSpan.FromMinutes(1));
+            var messages = await _consumer.ReceiveAsync(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)
