@@ -95,9 +95,7 @@ public sealed class DynamoDbCausationReplayVanishedItemTests : IDisposable
         public string? DeletedMessageId { get; private set; }
 
         public VanishingItemDynamoDbClient(string causationIndexName)
-            : base(
-                new BasicAWSCredentials("FakeAccessKey", "FakeSecretKey"),
-                new AmazonDynamoDBConfig { ServiceURL = "http://localhost:8000" })
+            : base(DynamoDbTestEnvironment.Credentials, DynamoDbTestEnvironment.CreateConfig())
         {
             _causationIndexName = causationIndexName;
         }

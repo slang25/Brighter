@@ -25,7 +25,7 @@ public class S3LuggageUploadTests : IAsyncLifetime
     public S3LuggageUploadTests()
     {
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddAwsTestHttpClient();
         var provider = services.BuildServiceProvider();
         _httpClientFactory = provider.GetRequiredService<IHttpClientFactory>();
         _bucketName = $"brightertestbucket-{Guid.NewGuid()}";
@@ -38,7 +38,7 @@ public class S3LuggageUploadTests : IAsyncLifetime
         var luggageStore = new S3LuggageStore(new S3LuggageOptions(GatewayFactory.CreateS3Connection(), _bucketName)
         {
             HttpClientFactory = _httpClientFactory,
-            BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate(),
+            BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate(),
             ACLs = S3CannedACL.Private,
             Tags = [new Tag { Key = "BrighterTests", Value = "S3LuggageUploadTests" }],
             RetryPolicy = GetSimpleHandlerRetryPolicy()

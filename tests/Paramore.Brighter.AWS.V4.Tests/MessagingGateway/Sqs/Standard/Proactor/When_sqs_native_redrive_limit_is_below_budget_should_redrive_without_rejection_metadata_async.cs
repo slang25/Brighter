@@ -53,6 +53,7 @@ public class SqsNativeRedriveLimitBelowBudgetProactorTests : IDisposable, IAsync
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
 
+    private readonly TimeControlledAws _aws = TimeControlledAws.Create();
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
@@ -60,7 +61,7 @@ public class SqsNativeRedriveLimitBelowBudgetProactorTests : IDisposable, IAsync
 
     public SqsNativeRedriveLimitBelowBudgetProactorTests()
     {
-        _awsConnection = GatewayFactory.CreateFactory();
+        _awsConnection = _aws.Connection;
         _channelFactory = new ChannelFactory(_awsConnection);
     }
 
@@ -162,6 +163,7 @@ public class SqsNativeRedriveLimitBelowBudgetProactorTests : IDisposable, IAsync
         // presents count 10, Brighter dead-letters to the Brighter DLQ, and the native target stays
         // empty; the 90 s bound prevents a hang while waiting for a 4th dispatch that never comes.
         var pump = _deferredPump.CreateProactor(channel, 10, TimeSpan.FromMilliseconds(5000));
+        pump.PumpTimeProvider = _aws.TimeProvider;
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         var key = ConformanceDeferredPump.KeyOf(message);
@@ -169,22 +171,22 @@ public class SqsNativeRedriveLimitBelowBudgetProactorTests : IDisposable, IAsync
         while (stopwatch.Elapsed < TimeSpan.FromSeconds(90)
                && _deferredPump.GetDispatchCount(key) < 3)
         {
-            await Task.Delay(100);
+            await _aws.ElapseAsync(TimeSpan.FromMilliseconds(100));
         }
 
         // Allow time for the pump to complete its current cycle and attempt one more receive.
         // The 4th receive (ReceiveCount=4 > maxReceiveCount=3) triggers the native SQS DLQ move.
-        await Task.Delay(TimeSpan.FromSeconds(5));
+        await _aws.ElapseAsync(TimeSpan.FromSeconds(5));
 
         channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
-        await pumping;
+        await _aws.WhileTimePassesAsync(pumping);
 
         // Wait for the native redrive copy to be available in the native target.
         // The move is near-instantaneous once triggered; 10 s gives comfortable headroom.
-        await Task.Delay(TimeSpan.FromSeconds(10));
+        await _aws.ElapseAsync(TimeSpan.FromSeconds(10));
 
         // Assert — R-9 / AC-9: the native target holds the message (SQS performed the redrive)
-        var nativeMessage = await nativeTargetChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000));
+        var nativeMessage = await _aws.WhileTimePassesAsync(nativeTargetChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000)));
 
         Assert.NotEqual(MessageType.MT_NONE, nativeMessage.Header.MessageType);
 

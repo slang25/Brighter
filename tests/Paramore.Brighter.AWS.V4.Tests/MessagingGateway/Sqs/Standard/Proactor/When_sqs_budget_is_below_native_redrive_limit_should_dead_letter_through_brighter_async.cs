@@ -51,6 +51,7 @@ public class SqsBudgetBelowNativeLimitProactorTests : IDisposable, IAsyncDisposa
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
 
+    private readonly TimeControlledAws _aws = TimeControlledAws.Create();
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
@@ -58,7 +59,7 @@ public class SqsBudgetBelowNativeLimitProactorTests : IDisposable, IAsyncDisposa
 
     public SqsBudgetBelowNativeLimitProactorTests()
     {
-        _awsConnection = GatewayFactory.CreateFactory();
+        _awsConnection = _aws.Connection;
         _channelFactory = new ChannelFactory(_awsConnection);
     }
 
@@ -153,6 +154,7 @@ public class SqsBudgetBelowNativeLimitProactorTests : IDisposable, IAsyncDisposa
         // The bound (90 s) ensures the mutated run (which never rejects) does not hang: dispatch
         // count still increments via the recording decorator even when HandledCount stays at 0.
         var pump = _deferredPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
+        pump.PumpTimeProvider = _aws.TimeProvider;
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         var key = ConformanceDeferredPump.KeyOf(message);
@@ -160,18 +162,18 @@ public class SqsBudgetBelowNativeLimitProactorTests : IDisposable, IAsyncDisposa
         while (stopwatch.Elapsed < TimeSpan.FromSeconds(90)
                && _deferredPump.GetDispatchCount(key) < 3)
         {
-            await Task.Delay(100);
+            await _aws.ElapseAsync(TimeSpan.FromMilliseconds(100));
         }
 
         channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
-        await pumping;
+        await _aws.WhileTimePassesAsync(pumping);
 
         // Wait long enough that a native redrive at count 5 would have landed
         // (5 × lockTimeout = 5 × 5 s = 25 s), so the "native target empty" assertion is meaningful.
-        await Task.Delay(TimeSpan.FromSeconds(30));
+        await _aws.ElapseAsync(TimeSpan.FromSeconds(30));
 
         // Assert — R-8 / AC-8: Brighter DLQ holds the message with rejectionReason
-        var dlqMessage = await dlqChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000));
+        var dlqMessage = await _aws.WhileTimePassesAsync(dlqChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000)));
 
         Assert.NotEqual(MessageType.MT_NONE, dlqMessage.Header.MessageType);
 
@@ -183,7 +185,7 @@ public class SqsBudgetBelowNativeLimitProactorTests : IDisposable, IAsyncDisposa
 
         // R-8 / AC-8: native redrive target must be empty — Brighter deleted the original at count 3
         // before SQS could reach its own threshold of 5.
-        var nativeMessage = await nativeTargetChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000));
+        var nativeMessage = await _aws.WhileTimePassesAsync(nativeTargetChannel.ReceiveAsync(TimeSpan.FromMilliseconds(5000)));
 
         Assert.Equal(MessageType.MT_NONE, nativeMessage.Header.MessageType);
     }

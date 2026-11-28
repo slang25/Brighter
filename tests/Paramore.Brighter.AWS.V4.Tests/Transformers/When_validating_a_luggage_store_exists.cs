@@ -21,7 +21,7 @@ public class S3LuggageStoreExistsTests : IAsyncLifetime
     {
         //arrange
         var services = new ServiceCollection();
-        services.AddHttpClient();
+        services.AddAwsTestHttpClient();
         var provider = services.BuildServiceProvider();
         _httpClientFactory = provider.GetRequiredService<IHttpClientFactory>();
     }
@@ -33,7 +33,7 @@ public class S3LuggageStoreExistsTests : IAsyncLifetime
         var luggageStore = new S3LuggageStore(new S3LuggageOptions(GatewayFactory.CreateS3Connection(), _bucketName)
         {
             HttpClientFactory = _httpClientFactory,
-            BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate(),
+            BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate(),
             ACLs = S3CannedACL.Private,
             Tags = [new Tag { Key = "BrighterTests", Value = "S3LuggageUploadTests" }],
         });
@@ -48,7 +48,7 @@ public class S3LuggageStoreExistsTests : IAsyncLifetime
         {
             Strategy = StorageStrategy.Validate,
             HttpClientFactory = _httpClientFactory, 
-            BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate(),
+            BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate(),
             Tags = [new Tag { Key = "BrighterTests", Value = "S3LuggageUploadTests" }],
         });
 
@@ -70,7 +70,7 @@ public class S3LuggageStoreExistsTests : IAsyncLifetime
                      {
                          Strategy = StorageStrategy.Validate,
                          HttpClientFactory = _httpClientFactory,
-                         BucketAddressTemplate = CredentialsChain.GetBucketAddressTemplate(),
+                         BucketAddressTemplate = AwsTestEnvironment.GetBucketAddressTemplate(),
                          ACLs = S3CannedACL.Private,
                          Tags = [new Tag { Key = "BrighterTests", Value = "S3LuggageUploadTests" }],
                      });

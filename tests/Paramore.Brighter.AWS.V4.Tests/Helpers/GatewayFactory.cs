@@ -10,7 +10,7 @@ public static class GatewayFactory
 {
     public static AWSMessagingGatewayConnection CreateFactory()
     {
-        var (credentials, region) = CredentialsChain.GetAwsCredentials();
+        var (credentials, region) = AwsTestEnvironment.GetAwsCredentials();
         return CreateFactory(credentials, region, config =>
         {
 
@@ -19,7 +19,7 @@ public static class GatewayFactory
 
     public static AWSMessagingGatewayConnection CreateFactory(Action<ClientConfig> clientConfig)
     {
-        var (credentials, region) = CredentialsChain.GetAwsCredentials();
+        var (credentials, region) = AwsTestEnvironment.GetAwsCredentials();
         return CreateFactory(credentials, region, clientConfig);
     }
 
@@ -32,25 +32,27 @@ public static class GatewayFactory
             cfg =>
             {
                 config?.Invoke(cfg);
-
-                var serviceUrl = Environment.GetEnvironmentVariable("AWS_SERVICE_URL");
-                if (!string.IsNullOrWhiteSpace(serviceUrl))
-                {
-                    cfg.ServiceURL = serviceUrl;
-                }
+                UseTestEndpoint(cfg);
             });
     }
 
     public static AWSS3Connection CreateS3Connection()
     {
-        var (credentials, region) = CredentialsChain.GetAwsCredentials();
-        return new AWSS3Connection(credentials, region, cfg =>
+        var (credentials, region) = AwsTestEnvironment.GetAwsCredentials();
+        return new AWSS3Connection(credentials, region, UseTestEndpoint);
+    }
+
+    private static void UseTestEndpoint(ClientConfig cfg)
+    {
+        if (AwsTestEnvironment.UseInMemoryCloud(cfg))
         {
-            var serviceUrl = Environment.GetEnvironmentVariable("AWS_SERVICE_URL");
-            if (!string.IsNullOrWhiteSpace(serviceUrl))
-            {
-                cfg.ServiceURL = serviceUrl;
-            }
-        });
+            return;
+        }
+
+        var serviceUrl = Environment.GetEnvironmentVariable("AWS_SERVICE_URL");
+        if (!string.IsNullOrWhiteSpace(serviceUrl))
+        {
+            cfg.ServiceURL = serviceUrl;
+        }
     }
 }

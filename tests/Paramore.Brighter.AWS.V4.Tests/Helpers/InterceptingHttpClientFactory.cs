@@ -7,7 +7,7 @@ internal sealed class InterceptingHttpClientFactory(InterceptingDelegatingHandle
 {
     public override HttpClient CreateHttpClient(IClientConfig clientConfig)
     {
-        handler.InnerHandler ??= new HttpClientHandler();
+        handler.InnerHandler ??= AwsTestEnvironment.CreateHttpMessageHandler();
         return new HttpClient(handler);
     }
 }

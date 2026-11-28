@@ -72,7 +72,7 @@ public class SnsSchedulingMessageTest : IDisposable
         var scheduler = (IAmAMessageSchedulerSync)_factory.Create(null!);
         scheduler.Schedule(message, TimeSpan.FromMinutes(1));
 
-        Thread.Sleep(TimeSpan.FromMinutes(1));
+        AwsTestEnvironment.WaitForScheduler(TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)

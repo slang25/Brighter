@@ -73,7 +73,7 @@ public class SnsSchedulingMessageViaFireSchedulerAsyncTest : IDisposable
         var scheduler = (IAmAMessageSchedulerAsync)_factory.Create(null!);
         await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
 
-        await Task.Delay(TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
         
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)

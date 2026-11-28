@@ -46,12 +46,13 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Proactor;
 [Trait("Category", "AWS")]
 public class SqsVisibilityTimeoutLapseDeliveryCountTestsAsync : IDisposable, IAsyncDisposable
 {
+    private readonly TimeControlledAws _aws = TimeControlledAws.Create();
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
 
     public SqsVisibilityTimeoutLapseDeliveryCountTestsAsync()
     {
-        _awsConnection = GatewayFactory.CreateFactory();
+        _awsConnection = _aws.Connection;
         _channelFactory = new ChannelFactory(_awsConnection);
     }
 
@@ -106,20 +107,20 @@ public class SqsVisibilityTimeoutLapseDeliveryCountTestsAsync : IDisposable, IAs
 
         // Act
         // Receive m1 via ReceiveAsync — do not ack, reject or requeue; let the 5-second visibility timeout lapse
-        var m1 = (await consumer.ReceiveAsync(TimeSpan.FromSeconds(10)))
+        var m1 = (await _aws.WhileTimePassesAsync(consumer.ReceiveAsync(TimeSpan.FromSeconds(10))))
             .FirstOrDefault(m => !m.IsEmpty);
 
         Assert.NotNull(m1);
 
         // Wait past the 5-second visibility timeout so SQS makes the message visible again
-        await Task.Delay(TimeSpan.FromSeconds(10));
+        await _aws.ElapseAsync(TimeSpan.FromSeconds(10));
 
         // Poll for the expiry redelivery (m2) via ReceiveAsync
         Message? m2 = null;
         var stopwatch = Stopwatch.StartNew();
         while (stopwatch.Elapsed < TimeSpan.FromSeconds(45))
         {
-            var received = await consumer.ReceiveAsync(TimeSpan.FromSeconds(1));
+            var received = await _aws.WhileTimePassesAsync(consumer.ReceiveAsync(TimeSpan.FromSeconds(1)));
             var candidate = received.FirstOrDefault(m => !m.IsEmpty);
             if (candidate != null)
             {
@@ -127,7 +128,7 @@ public class SqsVisibilityTimeoutLapseDeliveryCountTestsAsync : IDisposable, IAs
                 break;
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(500));
+            await _aws.ElapseAsync(TimeSpan.FromMilliseconds(500));
         }
 
         // Assert — AC-42: the expiry redelivery presents a count strictly greater than the first delivery
