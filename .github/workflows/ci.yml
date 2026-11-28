@@ -33,10 +33,11 @@ env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
-  build:
-    # Compilation plus four test suites: Core.Tests, Extensions.Tests, Transforms.Adaptors.Tests
-    # and Test.Generator.Tests. 60 minutes leaves room for a cold NuGet cache on a slow runner.
-    timeout-minutes: 60
+  # The test jobs wait on this job rather than on build: it takes about a minute, and each test
+  # job compiles the projects it runs anyway, so waiting on build only delayed every one of them
+  # by the length of the build.
+  plan:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     outputs:
       # A JSON array of test project names. Each test job below runs only when its project is in
@@ -49,7 +50,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - run: dotnet --info
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -75,14 +75,36 @@ jobs:
         run: bash check_solution_projects.sh
       - name: AWS Cleanup Offline Tests
         run: bash test_clean_failed_tests_aws_assets_offline.sh
+
+  build:
+    # Compiles and packs the whole solution, and runs the suites that need the whole solution
+    # built: Test.Generator.Tests and the broker-free sweeps. The unit test suites run in
+    # unit-tests, in parallel with this job.
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+      - run: dotnet --info
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: Linux-nuget-${{ hashFiles('**/Directory.Packages.props') }}
           restore-keys: |
             Linux-nuget-
+      # Static graph evaluation reads all the solution's projects in one pass instead of one
+      # evaluation per project, which is most of the cost of restoring a solution this size.
+      - name: Restore
+        run: dotnet restore -p:RestoreUseStaticGraphEvaluation=true
       - name: Build
-        run: dotnet build --configuration Release
+        run: dotnet build --configuration Release --no-restore
       # The generator's own tests include the audit that compares the Generated/ tree with what
       # the checked-in configurations would produce. It has to run somewhere to be worth having,
       # and it runs first: it needs no infrastructure and takes seconds, so generator drift is
@@ -129,12 +151,6 @@ jobs:
       - name: Azure Configuration Tests
         run: dotnet test tests/Paramore.Brighter.AzureServiceBus.Tests/Paramore.Brighter.AzureServiceBus.Tests.csproj --filter "FullyQualifiedName~Paramore.Brighter.AzureServiceBus.Tests.Configuration." -c Release --logger GitHubActions --no-restore --no-build
 
-      - name: Core Tests
-        run: |
-          dotnet test tests/Paramore.Brighter.Core.Tests/Paramore.Brighter.Core.Tests.csproj --filter "Fragile!=CI" -c Release --logger GitHubActions --no-restore --no-build
-          dotnet test tests/Paramore.Brighter.Extensions.Tests/Paramore.Brighter.Extensions.Tests.csproj -c Release --no-restore --logger GitHubActions --no-build
-          dotnet test tests/Paramore.Brighter.Transforms.Adaptors.Tests/Paramore.Brighter.Transforms.Adaptors.Tests.csproj -c Release --no-restore --logger GitHubActions --no-build
-
       - name: Upload packages as artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -146,6 +162,47 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
+
+  unit-tests:
+    # Core.Tests, Extensions.Tests and Transforms.Adaptors.Tests need no infrastructure, and are
+    # the longest part of a pull request that touches only core code, so they get their own runner
+    # and run concurrently with each other rather than one after another.
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+      # Built one after another, before any test starts: concurrent builds would race to write the
+      # projects the three suites share.
+      - name: Build unit test projects
+        run: |
+          dotnet build tests/Paramore.Brighter.Core.Tests/Paramore.Brighter.Core.Tests.csproj -c Release
+          dotnet build tests/Paramore.Brighter.Extensions.Tests/Paramore.Brighter.Extensions.Tests.csproj -c Release
+          dotnet build tests/Paramore.Brighter.Transforms.Adaptors.Tests/Paramore.Brighter.Transforms.Adaptors.Tests.csproj -c Release
+      - name: Unit Tests
+        run: |
+          declare -A pids
+          run_suite() {
+            local suite=$1; shift
+            dotnet test "tests/$suite/$suite.csproj" "$@" -c Release --no-build --logger GitHubActions > "$RUNNER_TEMP/$suite.log" 2>&1
+          }
+          run_suite Paramore.Brighter.Core.Tests --filter "Fragile!=CI" & pids[Paramore.Brighter.Core.Tests]=$!
+          run_suite Paramore.Brighter.Extensions.Tests & pids[Paramore.Brighter.Extensions.Tests]=$!
+          run_suite Paramore.Brighter.Transforms.Adaptors.Tests & pids[Paramore.Brighter.Transforms.Adaptors.Tests]=$!
+          failed=0
+          for suite in "${!pids[@]}"; do
+            if wait "${pids[$suite]}"; then
+              echo "::group::$suite passed"; cat "$RUNNER_TEMP/$suite.log"; echo "::endgroup::"
+            else
+              failed=1; echo "$suite failed:"; cat "$RUNNER_TEMP/$suite.log"
+            fi
+          done
+          exit $failed
 
   release:
     if: startsWith(github.ref, 'refs/tags')
@@ -162,8 +219,8 @@ jobs:
   memory:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.InMemory.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.InMemory.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -173,16 +230,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: In Memory Transport Tests
         run: dotnet test ./tests/Paramore.Brighter.InMemory.Tests/Paramore.Brighter.InMemory.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   hangfire:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [ build ]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Hangfire.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Hangfire.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -192,16 +247,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Hangfire Tests
         run: dotnet test ./tests/Paramore.Brighter.Hangfire.Tests/Paramore.Brighter.Hangfire.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   quartz:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [ build ]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Quartz.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Quartz.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -211,16 +264,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Quartz Tests
         run: dotnet test ./tests/Paramore.Brighter.Quartz.Tests/Paramore.Brighter.Quartz.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   tickerq:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [ build ]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.TickerQ.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.TickerQ.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -230,8 +281,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: TickerQ Tests
         run: dotnet test ./tests/Paramore.Brighter.TickerQ.Tests/Paramore.Brighter.TickerQ.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
@@ -240,8 +289,8 @@ jobs:
     # Raised from 8 to 15 when the generated conformance suite landed. Run 34214484655 measured
     # this job at 7.0 minutes against the old 8-minute cap - the closest of any job to timing out.
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Redis.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Redis.Tests')
 
     services:
       redis:  
@@ -262,16 +311,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Redis Transport Tests
         run: dotnet test ./tests/Paramore.Brighter.Redis.Tests/Paramore.Brighter.Redis.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   mqtt-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.MQTT.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.MQTT.Tests')
 
     services:
       mosquitto:  
@@ -288,16 +335,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: MQTT Transport Tests
         run: dotnet test ./tests/Paramore.Brighter.MQTT.Tests/Paramore.Brighter.MQTT.Tests.csproj --filter "Category=MQTT&Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   rabbitmq-async-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.RMQ.Async.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.RMQ.Async.Tests')
 
     services:
       rabbitmq:
@@ -327,8 +372,8 @@ jobs:
   rabbitmq-sync-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.RMQ.Sync.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.RMQ.Sync.Tests')
 
     services:
       rabbitmq:
@@ -358,10 +403,10 @@ jobs:
   rabbitmq-native-delay-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build]
+    needs: [plan]
     if: |
-      contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.RMQ.Async.Tests')
-      || contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.RMQ.Sync.Tests')
+      contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.RMQ.Async.Tests')
+      || contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.RMQ.Sync.Tests')
     steps:
       - uses: actions/checkout@v7
       - name: Setup dotnet
@@ -392,8 +437,8 @@ jobs:
   kafka-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Kafka.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Kafka.Tests')
     env:
       CONFLUENT_BOOSTRAP_SERVER: ${{ secrets.CONFLUENT_BOOSTRAP_SERVER }}
       CONFLUENT_SASL_PASSWORD: ${{ secrets.CONFLUENT_SASL_PASSWORD }}
@@ -462,16 +507,14 @@ jobs:
         dotnet-version: |
           9.0.x
           10.0.x
-    - name: Install dependencies
-      run: dotnet restore
     - name: Kafka Transport Tests
       run: dotnet test ./tests/Paramore.Brighter.Kafka.Tests/Paramore.Brighter.Kafka.Tests.csproj --filter "Category=Kafka&Category!=Confluent&Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   postgres-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.PostgresSQL.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.PostgresSQL.Tests')
 
     services:
       postgres:
@@ -494,16 +537,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Postgres Tests
         run: dotnet test ./tests/Paramore.Brighter.PostgresSQL.Tests/Paramore.Brighter.PostgresSQL.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   sqlserver-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.MSSQL.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.MSSQL.Tests')
 
     services:
       sqlserver:
@@ -521,16 +562,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: MSSQL Tests
         run: dotnet test ./tests/Paramore.Brighter.MSSQL.Tests/Paramore.Brighter.MSSQL.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   mysql-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.MySQL.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.MySQL.Tests')
 
     services:
       mariadb:
@@ -550,8 +589,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Verify MariaDB connection
         env:
           PORT: ${{ job.services.mariadb.ports[3306] }}
@@ -565,10 +602,10 @@ jobs:
   dynamo-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [build]
+    needs: [plan]
     if: |
-      contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.DynamoDB.Tests')
-      || contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.DynamoDB.V4.Tests')
+      contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.DynamoDB.Tests')
+      || contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.DynamoDB.V4.Tests')
     # Each framework gets its own emulator and shared test tables.
     strategy:
       fail-fast: false
@@ -589,8 +626,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: DynamoDB Tests
         run: |
           dotnet test ./tests/Paramore.Brighter.DynamoDB.Tests/Paramore.Brighter.DynamoDB.Tests.csproj --framework ${{ matrix.framework }} --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
@@ -598,10 +633,10 @@ jobs:
   aws-mock-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: build
+    needs: [plan]
     if: |
-      contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWS.Tests')
-      || contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWS.V4.Tests')
+      contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWS.Tests')
+      || contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWS.V4.Tests')
     env:
       AWS_SERVICE_URL: http://localhost:4566
     services:
@@ -628,12 +663,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: Linux-nuget-${{ hashFiles('**/Directory.Packages.props') }}
-          restore-keys: |
-            Linux-nuget-
       # LiveAWS marks the tests that stand infrastructure up in a real account and then look for
       # it. Localstack cannot answer for them, so they are filtered out here and run in aws-ci.
       # Note that aws-ci is gated on the PR not coming from a fork, so on a fork PR these tests
@@ -653,10 +682,10 @@ jobs:
     # two no longer fit one after the other inside 20.
     timeout-minutes: 20
     if: |
-      (contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWS.Tests')) && (
+      (contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWS.Tests')) && (
         (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) ||
         (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork))
-    needs: [build]
+    needs: [plan]
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -671,8 +700,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -689,10 +716,10 @@ jobs:
     # AWS.V4.Tests, split out of aws-ci so the two SDK suites run in parallel; see aws-ci.
     timeout-minutes: 20
     if: |
-      (contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWS.V4.Tests')) && (
+      (contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWS.V4.Tests')) && (
         (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) ||
         (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork))
-    needs: [build]
+    needs: [plan]
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -707,8 +734,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -723,11 +748,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     if: |
-      (contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWSScheduler.Tests') ||
-       contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AWSScheduler.V4.Tests')) && (
+      (contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWSScheduler.Tests') ||
+       contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AWSScheduler.V4.Tests')) && (
         (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) ||
         (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork))
-    needs: [build]
+    needs: [plan]
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -742,8 +767,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
@@ -758,8 +781,8 @@ jobs:
   sqlite-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [ build ]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Sqlite.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Sqlite.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -769,8 +792,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Sqlite Tests
         run: dotnet test ./tests/Paramore.Brighter.Sqlite.Tests/Paramore.Brighter.Sqlite.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
@@ -778,10 +799,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: |
-      (contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.AzureServiceBus.Tests')) && (
+      (contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.AzureServiceBus.Tests')) && (
         (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) ||
         (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork))
-    needs: [build]
+    needs: [plan]
     env:
       BrighterTestsASBConnectionString: ${{ secrets.BRIGHTERTESTS_ASB_CONNECTION_STRING }}
     steps:
@@ -792,16 +813,14 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Azure Tests
         run: dotnet test ./tests/Paramore.Brighter.AzureServiceBus.Tests/Paramore.Brighter.AzureServiceBus.Tests.csproj --filter "Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
 
   mongodb-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.MongoDb.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.MongoDb.Tests')
 
     services:
       mongo:
@@ -825,8 +844,6 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
-      - name: Install dependencies
-        run: dotnet restore
       - name: Start MongoDB replica set for transaction tests
         run: docker compose -f docker-compose-mongodb.yaml up -d --wait mongo-transactions
       - name: MongoDB Tests
@@ -835,9 +852,9 @@ jobs:
   gcp-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build]
+    needs: [plan]
     if: |
-      (contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Gcp.Tests')) && (
+      (contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Gcp.Tests')) && (
         (github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'master')) ||
         (github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork))
     steps:
@@ -897,8 +914,6 @@ jobs:
           dotnet-version: |
             10.0.x
             
-      - name: Install dependencies
-        run: dotnet restore
         
       # The Pull and PullOrdering messaging tests run in gcp-emulator-ci instead: against real Pub/Sub
       # their DLQ, requeue and delivery-count tests take over an hour, far past this job's cap.
@@ -911,8 +926,8 @@ jobs:
   gcp-emulator-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.Gcp.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.Gcp.Tests')
 
     steps:
       - uses: actions/checkout@v7
@@ -935,8 +950,6 @@ jobs:
           docker logs gcp-pubsub-emulator
           exit 1
 
-      - name: Install dependencies
-        run: dotnet restore
 
       - name: GCP Pull and Purge Tests (emulator)
         env:
@@ -947,8 +960,8 @@ jobs:
   rocketmq-ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [build]
-    if: contains(fromJSON(needs.build.outputs.test-projects), 'Paramore.Brighter.RocketMQ.Tests')
+    needs: [plan]
+    if: contains(fromJSON(needs.plan.outputs.test-projects), 'Paramore.Brighter.RocketMQ.Tests')
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -999,8 +1012,6 @@ jobs:
             9.0.x
             10.0.x
 
-      - name: Install dependencies
-        run: dotnet restore
 
       # --framework net10.0: every generated test uses a fixed topic name, so running both TFMs
       # in turn against this same live broker is a re-run without tearing the stack down, which
