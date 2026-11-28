@@ -662,15 +662,30 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
+      # Built one after another, before either suite starts: building both while the other tests
+      # would race to write the projects they share.
+      - name: Build AWS test projects
+        run: |
+          dotnet build ./tests/Paramore.Brighter.AWS.Tests/Paramore.Brighter.AWS.Tests.csproj --configuration Release
+          dotnet build ./tests/Paramore.Brighter.AWS.V4.Tests/Paramore.Brighter.AWS.V4.Tests.csproj --configuration Release
       # LiveAWS marks the tests that stand infrastructure up in a real account and then look for
       # it. Localstack cannot answer for them, so they are filtered out here and run in aws-ci.
       # Note that aws-ci is gated on the PR not coming from a fork, so on a fork PR these tests
       # run in neither job. The offline ProviderResourceTrackingTests cover the same providers'
       # tracking without an account, and are what a fork PR is checked against.
+      #
+      # The V3 and V4 suites run at the same time against the one floci container. Each test names
+      # its queues and topics uniquely, which each suite already relies on to run its net9.0 and
+      # net10.0 passes side by side.
       - name: AWS Tests
-        run: |
-          dotnet test ./tests/Paramore.Brighter.AWS.Tests/Paramore.Brighter.AWS.Tests.csproj --filter "LiveAWS!=true" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
-          dotnet test ./tests/Paramore.Brighter.AWS.V4.Tests/Paramore.Brighter.AWS.V4.Tests.csproj --filter "LiveAWS!=true" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+        id: aws-v3-tests
+        background: true
+        run: dotnet test ./tests/Paramore.Brighter.AWS.Tests/Paramore.Brighter.AWS.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+      - name: AWS V4 Tests
+        id: aws-v4-tests
+        background: true
+        run: dotnet test ./tests/Paramore.Brighter.AWS.V4.Tests/Paramore.Brighter.AWS.V4.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+      - wait: [aws-v3-tests, aws-v4-tests]
 
   aws-ci:
     runs-on: ubuntu-latest
