@@ -19,6 +19,8 @@ public class WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueueAsync :
 
     private List<Message> _sentMessages = [];
 
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private Paramore.Brighter.MessagingGateway.AWSSQS.SqsSubscription? _subscription;
     private Paramore.Brighter.MessagingGateway.AWSSQS.SnsPublication? _publication;
 
@@ -27,7 +29,6 @@ public class WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueueAsync :
 
     public WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueueAsync()
     {
-        ConformanceDeferredPump.ResetDispatchCount();
         _messageGatewayProvider = new Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandardMessageGatewayProvider();
         _messageBuilder = new DefaultMessageBuilder();
     }
@@ -86,7 +87,7 @@ public class WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueueAsync :
         await _producer.SendAsync(message);
 
         // Act
-        var pump = ConformanceDeferredPump.CreateProactor(_channel, _subscription.RequeueCount,
+        var pump = _deferredPump.CreateProactor(_channel, _subscription.RequeueCount,
             TimeSpan.FromMilliseconds(4000));
 
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
@@ -107,7 +108,7 @@ public class WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueueAsync :
         _channel.Enqueue(MessageFactory.CreateQuitMessage(_subscription.RoutingKey));
         await pumping;
 
-        var dispatchCount = ConformanceDeferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(message));
+        var dispatchCount = _deferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(message));
         Assert.True(dispatchCount <= _subscription.RequeueCount,
             $"expected at most {_subscription.RequeueCount} dispatches (RequeueCount), "
             + $"but got {dispatchCount} — the budget was not enforced");

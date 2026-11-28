@@ -66,12 +66,11 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Proactor;
 /// </para>
 /// </remarks>
 [Trait("Category", "RocketMQ")]
-// Shares ConformanceDeferredPump's static dispatch/requeue/handled-count state with the generated
-// pump tests, so it runs in their collection: a ResetDispatchCount from a parallel test would wipe
-// this test's recorded state.
 [Collection("RocketMQMessagingGateway")]
 public class RocketMqRedeliveryDeliveryCountProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private const string Topic = "rmq_delivery_count_p";
     private static readonly TimeSpan s_invisibilityTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_receiveMessageTimeout = TimeSpan.FromSeconds(2);
@@ -80,7 +79,6 @@ public class RocketMqRedeliveryDeliveryCountProactorTests
     public async Task When_a_rocketmq_message_is_redelivered_should_present_increasing_delivery_count_async()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new RocketMqMessageGatewayProvider();
         var routingKey = new RoutingKey(Topic);
@@ -112,7 +110,7 @@ public class RocketMqRedeliveryDeliveryCountProactorTests
             // with the recording decorator that logs Header.HandledCount on each ReceiveAsync.
             var consumerFactory = new RocketMessageConsumerFactory(GatewayFactory.CreateConnection());
             var consumer = consumerFactory.CreateAsync(subscription);
-            channel = ConformanceDeferredPump.CreateRecordingChannelAsync(channelName, routingKey, consumer);
+            channel = _deferredPump.CreateRecordingChannelAsync(channelName, routingKey, consumer);
 
             var cmd = new ConformanceDeferredCommand { Value = "rocketmq redelivery delivery count test" };
             var message = new Message(
@@ -124,13 +122,13 @@ public class RocketMqRedeliveryDeliveryCountProactorTests
             // Act — run the production pump with no Brighter-side budget (requeueCount: -1); the
             // RocketMQ Requeue sets the invisible duration to zero, so the broker redelivers within
             // seconds. Quit once the handler has been invoked 3 times.
-            var pump = ConformanceDeferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -139,7 +137,7 @@ public class RocketMqRedeliveryDeliveryCountProactorTests
             await pumping;
 
             // Assert — read the HandledCount sequence after pump quit-and-await
-            var counts = ConformanceDeferredPump.GetHandledCountLog(key);
+            var counts = _deferredPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 

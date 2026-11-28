@@ -65,11 +65,11 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Reactor;
 /// </para>
 /// </remarks>
 [Trait("Category", "RocketMQ")]
-// Shares ConformanceDeferredPump's static dispatch counter with the generated pump tests, so it runs
-// in their collection: a ResetDispatchCount from a parallel test would wipe this test's count.
 [Collection("RocketMQMessagingGateway")]
 public class RocketMqBudgetMinusOneNeverRejectsReactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private const string Topic = "rmq_budget_m1_r";
     private const string DlqTopic = "rmq_budget_m1_r_DLQ";
     private static readonly TimeSpan s_invisibilityTimeout = TimeSpan.FromSeconds(10);
@@ -80,7 +80,6 @@ public class RocketMqBudgetMinusOneNeverRejectsReactorTests
     public async Task When_rocketmq_budget_is_minus_one_should_never_reject()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new RocketMqMessageGatewayProvider();
         var routingKey = new RoutingKey(Topic);
@@ -124,7 +123,7 @@ public class RocketMqBudgetMinusOneNeverRejectsReactorTests
             // returns true), HandledCountReached(-1) is true on the first deferral (HandledCount
             // 0 >= -1), so dispatch count stays at 1 and the message is rejected to the DLQ instead
             // — the test then fails on the "dispatch count > 3" assertion.
-            var pump = ConformanceDeferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             await Task.Delay(TimeSpan.FromSeconds(60));
@@ -133,7 +132,7 @@ public class RocketMqBudgetMinusOneNeverRejectsReactorTests
             await pumping;
 
             var key = ConformanceDeferredPump.KeyOf(message);
-            var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var dispatchCount = _deferredPump.GetDispatchCount(key);
 
             // Assert — R-6 / AC-5: handler invoked more than 3 times with budget -1
             Assert.True(dispatchCount > 3,

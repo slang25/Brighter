@@ -222,29 +222,29 @@ A run in `review-after` that drops any of these is defective — it is not "a di
   - Implement the code to make it pass
   - This ensures you're building the right behavior from the start
 
-### Hand-written tests that use a generated pump must join its configuration's collection
+### Hand-written tests that use a generated pump own their own instance
 
 The generated `ConformanceDeferredPump` (one per provider configuration, under that configuration's
-`Generated/` folder) keeps its dispatch count, requeue count and `HandledCount` log in **static**
-counters. Every test that uses it calls `ConformanceDeferredPump.ResetDispatchCount()` in its
-constructor, and that clears the counters for **every** message, not only the test's own.
+`Generated/` folder) keeps its dispatch count, requeue count and `HandledCount` log on the
+**instance**. The Reactor or Proactor it builds, its handlers, and the recording channels it builds
+all write to that instance, so a test reads only the counts of the pumps it built.
 
-xUnit runs test classes in different collections in parallel. So if two classes using the same pump
-run at once, one test's reset wipes the other's in-flight counts. The failures are intermittent and
-look like wrong counts (e.g. "Expected 0, Actual 1").
+- **Give each test class its own pump**, and build the message pump and recording channels from it:
 
-- The generated tests are already safe. Each `test-configuration.json` sets a `CollectionName` for
-  every configuration, and the templates put every generated test in that collection, so tests
-  sharing a pump run one at a time.
-- **A hand-written test that uses a generated pump must join the same collection.** Put
-  `[Collection("<CollectionName>")]` on the class, with the `CollectionName` of the configuration
-  whose pump it imports. For example, a test using
-  `Paramore.Brighter.AWS.Tests.MessagingGateway.SqsStandard.ConformanceDeferredPump` takes
-  `[Collection("SqsStandard")]`.
-- Do not "fix" the race by removing the reset from a test or template. The reset is part of the
-  spec 0037 harness contract (task 3.2) and a generator test enforces it.
-- Before you accept a new test of this kind, run the full suite for the project more than once.
-  This race does not show up in a filtered run.
+  ```csharp
+  private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+  ...
+  var pump = _deferredPump.CreateReactor(channel, requeueCount, timeOut);
+  var dispatches = _deferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(message));
+  ```
+
+- Do not make the field `static` or share one instance between test classes. Tests that run at the
+  same time would then count each other's dispatches again, which is the race the instance exists to
+  prevent. The failures were intermittent and looked like wrong counts (e.g. "Expected 0, Actual 1").
+- `KeyOf`, `CommandBody` and `AssertIsTheMessageSent` hold no state and stay static.
+- A generator test (`DeferredPumpPerInstanceCountersTests`) pins this shape. The generated tests
+  still sit in their configuration's `CollectionName` collection, but that is no longer what keeps
+  their counts apart.
 
 ### RabbitMQ: run each suite against the broker version it targets
 

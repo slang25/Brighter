@@ -35,24 +35,26 @@ public sealed class ConformanceDeferredCommand : Command
 }
 
 /// <summary>Defers every time, so the pump requeues until the budget runs out.</summary>
-public sealed class ConformanceDeferredCommandHandler : RequestHandler<ConformanceDeferredCommand>
+/// <param name="pump">The <see cref="ConformanceDeferredPump"/> that counts this handler's dispatches.</param>
+public sealed class ConformanceDeferredCommandHandler(ConformanceDeferredPump pump) : RequestHandler<ConformanceDeferredCommand>
 {
     public override ConformanceDeferredCommand Handle(ConformanceDeferredCommand command)
     {
         if (Context?.OriginatingMessage is { } m)
-            ConformanceDeferredPump.IncrementDispatchCount(m);
+            pump.IncrementDispatchCount(m);
         throw new DeferMessageAction();
     }
 }
 
 /// <summary>Defers every time, so the pump requeues until the budget runs out.</summary>
-public sealed class ConformanceDeferredCommandHandlerAsync : RequestHandlerAsync<ConformanceDeferredCommand>
+/// <param name="pump">The <see cref="ConformanceDeferredPump"/> that counts this handler's dispatches.</param>
+public sealed class ConformanceDeferredCommandHandlerAsync(ConformanceDeferredPump pump) : RequestHandlerAsync<ConformanceDeferredCommand>
 {
     public override Task<ConformanceDeferredCommand> HandleAsync(
         ConformanceDeferredCommand command, CancellationToken cancellationToken = default)
     {
         if (Context?.OriginatingMessage is { } m)
-            ConformanceDeferredPump.IncrementDispatchCount(m);
+            pump.IncrementDispatchCount(m);
         throw new DeferMessageAction();
     }
 }
@@ -109,10 +111,14 @@ internal sealed class ConformanceHandlerFactoryAsync(Func<IHandleRequestsAsync> 
 /// over a channel, routed to a
 /// handler that always defers.
 /// </summary>
-public static class ConformanceDeferredPump
+/// <remarks>
+/// Each test creates its own instance, which holds the dispatch count, requeue count and
+/// <c>HandledCount</c> log for the pumps and recording channels it builds. Tests that run at the same
+/// time cannot see or clear each other's counts.
+/// </remarks>
+public sealed class ConformanceDeferredPump
 {
-    // Static because the pump creates a new handler for every dispatch.
-    private static readonly ConcurrentDictionary<string, int> s_dispatchCount = new();
+    private readonly ConcurrentDictionary<string, int> _dispatchCount = new();
 
     /// <summary>
     /// Derives the identity key for <paramref name="message"/>: the value of the
@@ -132,39 +138,27 @@ public static class ConformanceDeferredPump
             ? originalId.ToString()!
             : message.Header.MessageId.Value;
 
-    internal static void IncrementDispatchCount(Message message)
-        => s_dispatchCount.AddOrUpdate(KeyOf(message), 1, (_, n) => n + 1);
+    internal void IncrementDispatchCount(Message message)
+        => _dispatchCount.AddOrUpdate(KeyOf(message), 1, (_, n) => n + 1);
 
     /// <summary>
     /// Returns the number of times a message with <paramref name="key"/> has been dispatched
-    /// since the last <see cref="ResetDispatchCount"/> call.
+    /// by a pump this instance built.
     /// </summary>
-    public static int GetDispatchCount(string key)
-        => s_dispatchCount.TryGetValue(key, out var n) ? n : 0;
+    public int GetDispatchCount(string key)
+        => _dispatchCount.TryGetValue(key, out var n) ? n : 0;
 
-    private static readonly ConcurrentDictionary<string, int> s_requeueCount = new();
+    private readonly ConcurrentDictionary<string, int> _requeueCount = new();
 
     // Header.HandledCount as received, before the pump's UpdateHandledCount mutates it.
-    private static readonly ConcurrentDictionary<string, List<int>> s_handledCountLog = new();
-
-    /// <summary>
-    /// Clears the per-message dispatch count, requeue count and HandledCount log for all
-    /// messages.  Call from each generated test's constructor so counts cannot leak between
-    /// tests.
-    /// </summary>
-    public static void ResetDispatchCount()
-    {
-        s_dispatchCount.Clear();
-        s_requeueCount.Clear();
-        s_handledCountLog.Clear();
-    }
+    private readonly ConcurrentDictionary<string, List<int>> _handledCountLog = new();
 
     /// <summary>
     /// Returns the number of times <c>Requeue</c>/<c>RequeueAsync</c> has been called for the
-    /// message with <paramref name="key"/> since the last <see cref="ResetDispatchCount"/> call.
+    /// message with <paramref name="key"/> on a recording channel this instance built.
     /// </summary>
-    public static int GetRequeueCount(string key)
-        => s_requeueCount.TryGetValue(key, out var n) ? n : 0;
+    public int GetRequeueCount(string key)
+        => _requeueCount.TryGetValue(key, out var n) ? n : 0;
 
     /// <summary>
     /// Returns the <c>Header.HandledCount</c> values recorded by the recording consumer's
@@ -172,22 +166,22 @@ public static class ConformanceDeferredPump
     /// delivery order.  Each value is a copy taken before the pump calls
     /// <c>UpdateHandledCount</c>.
     /// </summary>
-    public static IReadOnlyList<int> GetHandledCountLog(string key)
+    public IReadOnlyList<int> GetHandledCountLog(string key)
     {
-        if (!s_handledCountLog.TryGetValue(key, out var log)) return [];
+        if (!_handledCountLog.TryGetValue(key, out var log)) return [];
         lock (log) return new List<int>(log);
     }
 
-    internal static void IncrementRequeueCount(Message message)
-        => s_requeueCount.AddOrUpdate(KeyOf(message), 1, (_, n) => n + 1);
+    internal void IncrementRequeueCount(Message message)
+        => _requeueCount.AddOrUpdate(KeyOf(message), 1, (_, n) => n + 1);
 
-    internal static void RecordHandledCounts(Message[] messages)
+    internal void RecordHandledCounts(Message[] messages)
     {
         foreach (var message in messages)
         {
             var key = KeyOf(message);
             var count = message.Header.HandledCount;
-            var log = s_handledCountLog.GetOrAdd(key, _ => []);
+            var log = _handledCountLog.GetOrAdd(key, _ => []);
             lock (log) log.Add(count);
         }
     }
@@ -197,22 +191,22 @@ public static class ConformanceDeferredPump
     /// <see cref="Channel"/> over the decorator.  Use this factory in tests that need requeue
     /// counts or HandledCount logs.
     /// </summary>
-    public static Channel CreateRecordingChannel(
+    public Channel CreateRecordingChannel(
         ChannelName channelName,
         RoutingKey routingKey,
         IAmAMessageConsumerSync inner)
-        => new(channelName, routingKey, new RecordingConsumerSync(inner));
+        => new(channelName, routingKey, new RecordingConsumerSync(inner, this));
 
     /// <summary>
     /// Wraps <paramref name="inner"/> in a <see cref="RecordingConsumerAsync"/> and returns a
     /// <see cref="ChannelAsync"/> over the decorator.  Use this factory in tests that need
     /// requeue counts or HandledCount logs.
     /// </summary>
-    public static ChannelAsync CreateRecordingChannelAsync(
+    public ChannelAsync CreateRecordingChannelAsync(
         ChannelName channelName,
         RoutingKey routingKey,
         IAmAMessageConsumerAsync inner)
-        => new(channelName, routingKey, new RecordingConsumerAsync(inner));
+        => new(channelName, routingKey, new RecordingConsumerAsync(inner, this));
 
     /// <summary>The message body a pump will translate into a <see cref="ConformanceDeferredCommand"/>.</summary>
     public static byte[] CommandBody() =>
@@ -220,7 +214,7 @@ public static class ConformanceDeferredPump
             new ConformanceDeferredCommand { Value = "FR-23" },
             JsonSerialisationOptions.Options)).Bytes;
 
-    public static global::Paramore.Brighter.ServiceActivator.Reactor CreateReactor(IAmAChannelSync channel, int requeueCount, TimeSpan timeOut)
+    public global::Paramore.Brighter.ServiceActivator.Reactor CreateReactor(IAmAChannelSync channel, int requeueCount, TimeSpan timeOut)
     {
         var registry = new SubscriberRegistry();
         registry.Register<ConformanceDeferredCommand, ConformanceDeferredCommandHandler>();
@@ -231,7 +225,7 @@ public static class ConformanceDeferredPump
 
         var commandProcessor = new CommandProcessor(
             subscriberRegistry: registry,
-            handlerFactory: new ConformanceHandlerFactory(() => new ConformanceDeferredCommandHandler()),
+            handlerFactory: new ConformanceHandlerFactory(() => new ConformanceDeferredCommandHandler(this)),
             requestContextFactory: new InMemoryRequestContextFactory(),
             policyRegistry: new PolicyRegistry(),
             resilienceResiliencePipelineRegistry: new ResiliencePipelineRegistry<string>(),
@@ -244,7 +238,7 @@ public static class ConformanceDeferredPump
         };
     }
 
-    public static global::Paramore.Brighter.ServiceActivator.Proactor CreateProactor(IAmAChannelAsync channel, int requeueCount, TimeSpan timeOut)
+    public global::Paramore.Brighter.ServiceActivator.Proactor CreateProactor(IAmAChannelAsync channel, int requeueCount, TimeSpan timeOut)
     {
         var registry = new SubscriberRegistry();
         registry.RegisterAsync<ConformanceDeferredCommand, ConformanceDeferredCommandHandlerAsync>();
@@ -255,7 +249,7 @@ public static class ConformanceDeferredPump
 
         var commandProcessor = new CommandProcessor(
             subscriberRegistry: registry,
-            handlerFactory: new ConformanceHandlerFactoryAsync(() => new ConformanceDeferredCommandHandlerAsync()),
+            handlerFactory: new ConformanceHandlerFactoryAsync(() => new ConformanceDeferredCommandHandlerAsync(this)),
             requestContextFactory: new InMemoryRequestContextFactory(),
             policyRegistry: new PolicyRegistry(),
             resilienceResiliencePipelineRegistry: new ResiliencePipelineRegistry<string>(),
@@ -312,13 +306,11 @@ public static class ConformanceDeferredPump
 /// forwarded to the wrapped consumer; the decorator only observes, never intercepts.
 /// </para>
 /// <para>
-/// State is stored on <see cref="ConformanceDeferredPump"/> so that reset and read use the
-/// same surface as the dispatch count.  Call
-/// <see cref="ConformanceDeferredPump.ResetDispatchCount"/> (each delivery-budget test's
-/// constructor calls it) to clear the counts before a test run.
+/// The counts are kept on the <see cref="ConformanceDeferredPump"/> that built this
+/// decorator, and read from it like the dispatch count.
 /// </para>
 /// </remarks>
-public sealed class RecordingConsumerSync(IAmAMessageConsumerSync inner) : IAmAMessageConsumerSync
+public sealed class RecordingConsumerSync(IAmAMessageConsumerSync inner, ConformanceDeferredPump pump) : IAmAMessageConsumerSync
 {
     private readonly IAmAMessageConsumerSync _inner = inner;
 
@@ -338,7 +330,7 @@ public sealed class RecordingConsumerSync(IAmAMessageConsumerSync inner) : IAmAM
     public Message[] Receive(TimeSpan? timeOut = null)
     {
         var messages = _inner.Receive(timeOut);
-        ConformanceDeferredPump.RecordHandledCounts(messages);
+        pump.RecordHandledCounts(messages);
         return messages;
     }
 
@@ -349,7 +341,7 @@ public sealed class RecordingConsumerSync(IAmAMessageConsumerSync inner) : IAmAM
     /// <remarks>Increments the requeue count for this message's identity key before delegating.</remarks>
     public bool Requeue(Message message, TimeSpan? delay = null)
     {
-        ConformanceDeferredPump.IncrementRequeueCount(message);
+        pump.IncrementRequeueCount(message);
         return _inner.Requeue(message, delay);
     }
 
@@ -367,13 +359,11 @@ public sealed class RecordingConsumerSync(IAmAMessageConsumerSync inner) : IAmAM
 /// forwarded to the wrapped consumer; the decorator only observes, never intercepts.
 /// </para>
 /// <para>
-/// State is stored on <see cref="ConformanceDeferredPump"/> so that reset and read use the
-/// same surface as the dispatch count.  Call
-/// <see cref="ConformanceDeferredPump.ResetDispatchCount"/> (each delivery-budget test's
-/// constructor calls it) to clear the counts before a test run.
+/// The counts are kept on the <see cref="ConformanceDeferredPump"/> that built this
+/// decorator, and read from it like the dispatch count.
 /// </para>
 /// </remarks>
-public sealed class RecordingConsumerAsync(IAmAMessageConsumerAsync inner) : IAmAMessageConsumerAsync
+public sealed class RecordingConsumerAsync(IAmAMessageConsumerAsync inner, ConformanceDeferredPump pump) : IAmAMessageConsumerAsync
 {
     private readonly IAmAMessageConsumerAsync _inner = inner;
 
@@ -397,7 +387,7 @@ public sealed class RecordingConsumerAsync(IAmAMessageConsumerAsync inner) : IAm
         CancellationToken cancellationToken = default)
     {
         var messages = await _inner.ReceiveAsync(timeOut, cancellationToken);
-        ConformanceDeferredPump.RecordHandledCounts(messages);
+        pump.RecordHandledCounts(messages);
         return messages;
     }
 
@@ -410,7 +400,7 @@ public sealed class RecordingConsumerAsync(IAmAMessageConsumerAsync inner) : IAm
     public async Task<bool> RequeueAsync(Message message, TimeSpan? delay = null,
         CancellationToken cancellationToken = default)
     {
-        ConformanceDeferredPump.IncrementRequeueCount(message);
+        pump.IncrementRequeueCount(message);
         return await _inner.RequeueAsync(message, delay, cancellationToken);
     }
 

@@ -44,6 +44,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Stream;
 [Collection("Stream")]
 public class GcpStreamBudgetMinusOneNeverRejectsReactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c>, no native <c>DeadLetterPolicy</c>, and a Brighter DLQ routing
     /// key, the pump runs for 60 s. The dispatch count exceeds 3, no <c>DeliveryError</c> rejection
@@ -59,7 +61,6 @@ public class GcpStreamBudgetMinusOneNeverRejectsReactorTests
     public async Task When_gcp_budget_is_minus_one_should_never_reject()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpStreamMessageGatewayProvider();
 
@@ -109,7 +110,7 @@ public class GcpStreamBudgetMinusOneNeverRejectsReactorTests
             // HandledCountReached(-1) is true on the first deferral (HandledCount 0 >= -1), so
             // dispatch count stays at 1 and the DLQ receives the message — the test then fails on
             // the "dispatch count > 3" assertion.
-            var pump = ConformanceDeferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             await Task.Delay(TimeSpan.FromSeconds(60));
@@ -118,7 +119,7 @@ public class GcpStreamBudgetMinusOneNeverRejectsReactorTests
             await pumping;
 
             var key = ConformanceDeferredPump.KeyOf(message);
-            var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var dispatchCount = _deferredPump.GetDispatchCount(key);
 
             // Assert — R-6 / AC-5: handler invoked more than 3 times with budget -1
             Assert.True(dispatchCount > 3,

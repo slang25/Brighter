@@ -49,6 +49,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Stream;
 [Collection("Stream")]
 public class GcpStreamBudgetExhaustedDlqProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// A pump running over a deferring handler with <c>requeueCount: 3</c>, on a subscription that
     /// also carries a native <see cref="DeadLetterPolicy"/> (M = 5) to <c>.native</c>, sends the
@@ -61,7 +63,6 @@ public class GcpStreamBudgetExhaustedDlqProactorTests
     public async Task When_gcp_budget_is_exhausted_dead_letter_copy_should_keep_stamped_count_and_metadata_async()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpStreamMessageGatewayProvider();
 
@@ -168,13 +169,13 @@ public class GcpStreamBudgetExhaustedDlqProactorTests
             await producer.SendAsync(message);
 
             // Act — run the pump with budget 3; wait until 3 dispatches (budget exhausted, DLQ sent)
-            var pump = ConformanceDeferredPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var dispatchStopwatch = Stopwatch.StartNew();
             while (dispatchStopwatch.Elapsed < TimeSpan.FromSeconds(90)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }

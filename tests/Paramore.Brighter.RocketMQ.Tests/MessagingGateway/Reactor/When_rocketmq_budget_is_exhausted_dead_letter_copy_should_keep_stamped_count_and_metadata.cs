@@ -69,12 +69,11 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Reactor;
 /// </para>
 /// </remarks>
 [Trait("Category", "RocketMQ")]
-// Shares ConformanceDeferredPump's static dispatch/requeue/handled-count state with the generated
-// pump tests, so it runs in their collection: a ResetDispatchCount from a parallel test would wipe
-// this test's recorded state.
 [Collection("RocketMQMessagingGateway")]
 public class RocketMqBudgetExhaustedDlqHandledCountReactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private const string Topic = "rmq_dlq_count_r";
     private const string DlqTopic = "rmq_dlq_count_r_DLQ";
     private static readonly TimeSpan s_invisibilityTimeout = TimeSpan.FromSeconds(10);
@@ -85,7 +84,6 @@ public class RocketMqBudgetExhaustedDlqHandledCountReactorTests
     public async Task When_rocketmq_budget_is_exhausted_dead_letter_copy_should_keep_stamped_count_and_metadata()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new RocketMqMessageGatewayProvider();
         var routingKey = new RoutingKey(Topic);
@@ -117,11 +115,11 @@ public class RocketMqBudgetExhaustedDlqHandledCountReactorTests
 
             // Build the real consumer via the production factory, then wrap it in the recording
             // decorator (task 3.3's harness) purely to track dispatch counts via
-            // ConformanceDeferredPump's static state — the delivery-budget rule under test lives in
+            // this test's ConformanceDeferredPump — the delivery-budget rule under test lives in
             // Reactor, not here.
             var innerConsumer = new RocketMessageConsumerFactory(GatewayFactory.CreateConnection())
                 .Create(subscription);
-            channel = ConformanceDeferredPump.CreateRecordingChannel(channelName, routingKey, innerConsumer);
+            channel = _deferredPump.CreateRecordingChannel(channelName, routingKey, innerConsumer);
 
             var cmd = new ConformanceDeferredCommand { Value = "rocketmq dlq budget exhaustion metadata test" };
             var message = new Message(
@@ -131,13 +129,13 @@ public class RocketMqBudgetExhaustedDlqHandledCountReactorTests
             producer.Send(message);
 
             // Act — run the pump with budget 3; wait until 3 dispatches (budget exhausted, DLQ sent).
-            var pump = ConformanceDeferredPump.CreateReactor(channel, 3, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateReactor(channel, 3, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var dispatchStopwatch = Stopwatch.StartNew();
             while (dispatchStopwatch.Elapsed < TimeSpan.FromSeconds(90)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }

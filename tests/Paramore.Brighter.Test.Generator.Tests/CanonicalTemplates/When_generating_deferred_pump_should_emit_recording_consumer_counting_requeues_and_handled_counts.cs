@@ -29,7 +29,7 @@ namespace Paramore.Brighter.Test.Generator.Tests.CanonicalTemplates;
 /// <summary>
 /// Pins the ConformanceDeferredPump template's recording consumers, sync and async: decorators that forward
 /// every member to the real consumer, count requeues by the dispatch-count key, and copy each received
-/// message's HandledCount as an integer before the pump increments it; reset with the dispatch count and
+/// message's HandledCount as an integer before the pump increments it; and are
 /// wrapped in a channel by factory helpers. See ADR 0077, What the FR-23 harness can assert.
 /// </summary>
 public class WhenGeneratingDeferredPumpShouldEmitRecordingConsumerCountingRequeuesAndHandledCounts
@@ -59,15 +59,13 @@ public class WhenGeneratingDeferredPumpShouldEmitRecordingConsumerCountingRequeu
     private const string ASYNC_FORWARD_REQUEUE = "_inner.RequeueAsync(";
     private const string ASYNC_FORWARD_DISPOSE = "_inner.DisposeAsync()";
 
-    private const string REQUEUE_COUNT_FIELD = "s_requeueCount";
+    private const string REQUEUE_COUNT_FIELD = "_requeueCount";
     private const string GET_REQUEUE_COUNT = "GetRequeueCount";
 
-    private const string HANDLED_COUNT_LOG_FIELD = "s_handledCountLog";
+    private const string HANDLED_COUNT_LOG_FIELD = "_handledCountLog";
     private const string GET_HANDLED_COUNT_LOG = "GetHandledCountLog";
     private const string HANDLED_COUNT_PROPERTY = "HandledCount";
 
-    private const string RESET_CLEARS_REQUEUE = "s_requeueCount.Clear()";
-    private const string RESET_CLEARS_HANDLED_COUNT = "s_handledCountLog.Clear()";
 
     private const string CREATE_RECORDING_CHANNEL = "CreateRecordingChannel(";
     private const string CREATE_RECORDING_CHANNEL_ASYNC = "CreateRecordingChannelAsync(";
@@ -113,7 +111,6 @@ public class WhenGeneratingDeferredPumpShouldEmitRecordingConsumerCountingRequeu
         AssertRequeueCountRecorded(pump);
         AssertHandledCountLogRecorded(pump);
         AssertHandledCountReadAfterReceive(pump);
-        AssertResetClearsRecordings(pump);
         AssertRecordingChannelFactories(pump);
     }
 
@@ -174,12 +171,6 @@ public class WhenGeneratingDeferredPumpShouldEmitRecordingConsumerCountingRequeu
         Assert.True(handledCountAfterSyncReceive > syncReceiveIndex,
             $"Expected '{HANDLED_COUNT_PROPERTY}' to be read after '{SYNC_FORWARD_RECEIVE}' " +
             $"(HandledCount must be copied as an integer from each received message before the pump sees it)");
-    }
-
-    private static void AssertResetClearsRecordings(string pump)
-    {
-        Assert.Contains(RESET_CLEARS_REQUEUE, pump);
-        Assert.Contains(RESET_CLEARS_HANDLED_COUNT, pump);
     }
 
     private static void AssertRecordingChannelFactories(string pump)

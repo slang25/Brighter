@@ -27,17 +27,13 @@ using Xunit;
 namespace Paramore.Brighter.Test.Generator.Tests.CanonicalTemplates;
 
 /// <summary>
-/// Pins the ConformanceDeferredPump template's dispatch count: a static, thread-safe store keyed by the
-/// original message id when present, else the message id; incremented by both handlers before they defer;
-/// with reset and read entry points, and reset from the constructor of each requeue-too-many-times test.
-/// See ADR 0077, What the FR-23 harness can assert.
+/// Pins the ConformanceDeferredPump template's dispatch count: a thread-safe store keyed by the original
+/// message id when present, else the message id; incremented by both handlers before they defer; with a
+/// read entry point. See ADR 0077, What the FR-23 harness can assert.
 /// </summary>
 public class WhenGeneratingDeferredPumpShouldEmitDispatchCountKeyedByOriginalMessageId : IDisposable
 {
     private const string LEDGER_KEY = "Kafka / Classic";
-
-    private const string FR23_TEMPLATE =
-        "When_requeuing_a_message_too_many_times_should_move_to_dead_letter_queue";
 
     private const string CONCURRENT_DICTIONARY = "ConcurrentDictionary";
 
@@ -47,10 +43,7 @@ public class WhenGeneratingDeferredPumpShouldEmitDispatchCountKeyedByOriginalMes
     private const string ORIGINATING_MESSAGE_ACCESS = "Context?.OriginatingMessage";
     private const string DEFER_MESSAGE_ACTION = "throw new DeferMessageAction()";
 
-    private const string RESET_METHOD = "ResetDispatchCount";
     private const string GET_DISPATCH_COUNT = "GetDispatchCount";
-
-    private const string RESET_CALL_IN_CONSTRUCTOR = "ConformanceDeferredPump.ResetDispatchCount()";
 
     private readonly string _testDirectory;
     private readonly ILogger<Generators.MessagingGatewayGenerator> _logger;
@@ -80,26 +73,20 @@ public class WhenGeneratingDeferredPumpShouldEmitDispatchCountKeyedByOriginalMes
         // Assert
         var pump = await File.ReadAllTextAsync(PumpPath());
         AssertPumpObligations(pump);
-
-        var reactorFr23 = await File.ReadAllTextAsync(ReactorFr23Path());
-        AssertConstructorContainsReset(reactorFr23, "Reactor FR-23");
-
-        var proactorFr23 = await File.ReadAllTextAsync(ProactorFr23Path());
-        AssertConstructorContainsReset(proactorFr23, "Proactor FR-23");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private static void AssertPumpObligations(string pump)
     {
-        AssertStaticThreadSafeStore(pump);
+        AssertThreadSafeStore(pump);
         AssertKeyedByOriginalMessageIdElseMessageId(pump);
         AssertBothHandlersReadOriginatingMessage(pump);
         AssertIncrementPrecedesDefer(pump);
-        AssertResetAndReadEntryPoints(pump);
+        AssertReadEntryPoint(pump);
     }
 
-    private static void AssertStaticThreadSafeStore(string pump) =>
+    private static void AssertThreadSafeStore(string pump) =>
         Assert.Contains(CONCURRENT_DICTIONARY, pump);
 
     private static void AssertKeyedByOriginalMessageIdElseMessageId(string pump)
@@ -124,30 +111,8 @@ public class WhenGeneratingDeferredPumpShouldEmitDispatchCountKeyedByOriginalMes
             $"throw new DeferMessageAction() (at {deferIndex})");
     }
 
-    private static void AssertResetAndReadEntryPoints(string pump)
-    {
-        Assert.Contains(RESET_METHOD, pump);
+    private static void AssertReadEntryPoint(string pump) =>
         Assert.Contains(GET_DISPATCH_COUNT, pump);
-    }
-
-    // Appearing before the first [Fact] stands in for "inside the constructor".
-    private static void AssertConstructorContainsReset(string content, string label)
-    {
-        Assert.Contains(RESET_CALL_IN_CONSTRUCTOR, content);
-
-        var resetIndex = content.IndexOf(RESET_CALL_IN_CONSTRUCTOR, StringComparison.Ordinal);
-        var firstFactIndex = content.IndexOf("[Fact", StringComparison.Ordinal);
-
-        Assert.True(resetIndex >= 0, $"{label}: ResetDispatchCount call not found");
-
-        if (firstFactIndex >= 0)
-        {
-            Assert.True(resetIndex < firstFactIndex,
-                $"{label}: ConformanceDeferredPump.ResetDispatchCount() call (at {resetIndex}) " +
-                $"must appear before first [Fact] attribute (at {firstFactIndex}), " +
-                $"i.e. inside the constructor, not a test method");
-        }
-    }
 
     private static int CountOccurrences(string haystack, string needle)
     {
@@ -189,16 +154,6 @@ public class WhenGeneratingDeferredPumpShouldEmitDispatchCountKeyedByOriginalMes
         Path.Combine(
             _testDirectory, "MessagingGateway", "Test", "Generated",
             "ConformanceDeferredPump.cs");
-
-    private string ReactorFr23Path() =>
-        Path.Combine(
-            _testDirectory, "MessagingGateway", "Test", "Generated", "Reactor",
-            $"{FR23_TEMPLATE}.cs");
-
-    private string ProactorFr23Path() =>
-        Path.Combine(
-            _testDirectory, "MessagingGateway", "Test", "Generated", "Proactor",
-            $"{FR23_TEMPLATE}.cs");
 
     public void Dispose()
     {
