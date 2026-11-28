@@ -3,6 +3,8 @@ using System.Text.Json;
 using Amazon;
 using Amazon.Scheduler;
 using Amazon.Scheduler.Model;
+using Amazon.SimpleNotificationService;
+using Amazon.SimpleNotificationService.Model;
 using Paramore.Brighter.Extensions;
 using Paramore.Brighter.JsonConverters;
 using Paramore.Brighter.MessagingGateway.AWSSQS.V4;
@@ -327,9 +329,9 @@ public class AwsScheduler(
             }
 
             using var client = factory.CreateSnsClient();
-            var topic = await client.FindTopicAsync(topicName);
-            RememberTopicLookup(topicName, topic?.TopicArn);
-            return topic?.TopicArn;
+            var foundArn = await FindTopicArnAsync(client, topicName);
+            RememberTopicLookup(topicName, foundArn);
+            return foundArn;
         }
     }
 
@@ -344,6 +346,26 @@ public class AwsScheduler(
             _lookups.FoundTopic(topicName, topicArn);
         }
     }
+
+    // Not the SDK's FindTopicAsync: under SDK v4 it throws when the region has no topics
+    private static async Task<string?> FindTopicArnAsync(IAmazonSimpleNotificationService client, string topicName)
+    {
+        string? nextToken = null;
+        do
+        {
+            var response = await client.ListTopicsAsync(new ListTopicsRequest { NextToken = nextToken });
+            var topic = response.Topics?.FirstOrDefault(topic => IsNamed(topic.TopicArn, topicName));
+            if (topic != null)
+                return topic.TopicArn;
+
+            nextToken = response.NextToken;
+        } while (!string.IsNullOrEmpty(nextToken));
+
+        return null;
+    }
+
+    private static bool IsNamed(string? topicArn, string topicName) =>
+        topicArn is not null && topicArn.Substring(topicArn.LastIndexOf(':') + 1).Equals(topicName, StringComparison.Ordinal);
 
     private ValueTask<string?> GetQueueAsync(Message message)
     {
