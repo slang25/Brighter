@@ -308,7 +308,7 @@ public partial class ChannelFactory : AwsMessagingGateway, IAmAChannelFactory
         {
             response = await snsClient.ListSubscriptionsByTopicAsync(
                 new ListSubscriptionsByTopicRequest { TopicArn = ChannelAddress });
-            foreach (var sub in response.Subscriptions)
+            foreach (var sub in response.Subscriptions ?? [])
             {
                 var unsubscribe =
                     await snsClient.UnsubscribeAsync(new UnsubscribeRequest { SubscriptionArn = sub.SubscriptionArn });

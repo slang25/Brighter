@@ -22,11 +22,13 @@ THE SOFTWARE. */
 #endregion
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Amazon;
 using Amazon.Runtime;
 using Amazon.SimpleNotificationService;
+using Amazon.SimpleNotificationService.Model;
 
 namespace Paramore.Brighter.MessagingGateway.AWSSQS.V4;
 
@@ -77,7 +79,27 @@ internal sealed class ValidateTopicByName : IValidateTopic
     public async Task<(bool, string? TopicArn)> ValidateAsync(string topicName, CancellationToken cancellationToken = default)
     {
         topicName = topicName.ToValidSNSTopicName(_type == SqsType.Fifo);
-        var topic = await _snsClient.FindTopicAsync(topicName);
-        return (topic != null, topic?.TopicArn);
+        var topicArn = await FindTopicArnAsync(topicName, cancellationToken);
+        return (topicArn != null, topicArn);
     }
+
+    // Not the SDK's FindTopicAsync: under SDK v4 it throws when the region has no topics
+    private async Task<string?> FindTopicArnAsync(string topicName, CancellationToken cancellationToken)
+    {
+        string? nextToken = null;
+        do
+        {
+            var response = await _snsClient.ListTopicsAsync(new ListTopicsRequest { NextToken = nextToken }, cancellationToken);
+            var topic = response.Topics?.FirstOrDefault(topic => IsNamed(topic.TopicArn, topicName));
+            if (topic != null)
+                return topic.TopicArn;
+
+            nextToken = response.NextToken;
+        } while (!string.IsNullOrEmpty(nextToken));
+
+        return null;
+    }
+
+    private static bool IsNamed(string? topicArn, string topicName) =>
+        topicArn is not null && topicArn.Substring(topicArn.LastIndexOf(':') + 1).Equals(topicName, StringComparison.Ordinal);
 }
