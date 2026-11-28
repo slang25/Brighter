@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -7,13 +8,33 @@ using Amazon.DynamoDBv2.Model;
 
 namespace Paramore.Brighter.DynamoDb
 {
+    /// <summary>
+    /// Builds DynamoDB tables, and waits for them to reach a status.
+    /// </summary>
     public class DynamoDbTableBuilder
     {
-        private readonly IAmazonDynamoDB _client;
+        private static readonly TimeSpan s_tableStatusPollInterval = TimeSpan.FromSeconds(5);
 
-        public DynamoDbTableBuilder(IAmazonDynamoDB client)
+        private readonly IAmazonDynamoDB _client;
+        private readonly TimeProvider _timeProvider;
+
+        /// <summary>
+        /// Creates a builder that waits on the system clock.
+        /// </summary>
+        /// <param name="client">The client the builder sends its requests with.</param>
+        public DynamoDbTableBuilder(IAmazonDynamoDB client) : this(client, TimeProvider.System)
+        {
+        }
+
+        /// <summary>
+        /// Creates a builder.
+        /// </summary>
+        /// <param name="client">The client the builder sends its requests with.</param>
+        /// <param name="timeProvider">The clock <see cref="EnsureTablesReady"/> waits on between checks of a table's status.</param>
+        public DynamoDbTableBuilder(IAmazonDynamoDB client, TimeProvider timeProvider)
         {
             _client = client;
+            _timeProvider = timeProvider;
         }
         
         /// <summary>
@@ -63,35 +84,46 @@ namespace Paramore.Brighter.DynamoDb
         /// <returns></returns>
         public async Task EnsureTablesReady(IEnumerable<string> tableNames, TableStatus targetStatus, CancellationToken ct = default)
         {
-            // Let us wait until all tables are created. Call DescribeTable.
             var tableStates = (from tableName in tableNames
                 select new DynamoDbTableStatus{TableName = tableName, IsReady = false}).ToList();
-            
-            do
+
+            await MarkTablesThatReachedStatusAsync(tableStates, targetStatus, ct);
+            while (tableStates.Any(ts => !ts.IsReady))
             {
-                await Task.Delay(5000, ct);
-                try
-                {
-                    var allQueries = tableStates.Where(ts => ts.IsReady == false).Select(ts => _client.DescribeTableAsync(ts.TableName, ct));
-                    var allResults = await Task.WhenAll(allQueries);
-
-                    foreach (var result in allResults)
-                    {
-                        if (result.Table.TableStatus == targetStatus)
-                        {
-                            var tableStatus = tableStates.First(ts => ts.TableName == result.Table.TableName);
-                            tableStatus.IsReady = true;
-                        }
-                    }
-
-                }
-                catch (ResourceNotFoundException)
-                {
-                    // DescribeTable is eventually consistent. So you might
-                    // get resource not found. So we handle the potential exception.
-                }
-            } while (tableStates.Any(ts => !ts.IsReady));
+                await WaitBeforeNextStatusCheckAsync(ct);
+                await MarkTablesThatReachedStatusAsync(tableStates, targetStatus, ct);
+            }
         }
+
+        private async Task MarkTablesThatReachedStatusAsync(List<DynamoDbTableStatus> tableStates, TableStatus targetStatus, CancellationToken ct)
+        {
+            try
+            {
+                var allQueries = tableStates.Where(ts => ts.IsReady == false).Select(ts => _client.DescribeTableAsync(ts.TableName, ct));
+                var allResults = await Task.WhenAll(allQueries);
+
+                foreach (var result in allResults)
+                {
+                    if (result.Table.TableStatus == targetStatus)
+                    {
+                        var tableStatus = tableStates.First(ts => ts.TableName == result.Table.TableName);
+                        tableStatus.IsReady = true;
+                    }
+                }
+            }
+            catch (ResourceNotFoundException)
+            {
+                // DescribeTable is eventually consistent. So you might
+                // get resource not found. So we handle the potential exception.
+            }
+        }
+
+        private Task WaitBeforeNextStatusCheckAsync(CancellationToken ct) =>
+#if NET8_0_OR_GREATER
+            Task.Delay(s_tableStatusPollInterval, _timeProvider, ct);
+#else
+            _timeProvider.Delay(s_tableStatusPollInterval, ct);
+#endif
         
         public async Task<(bool exist, IEnumerable<string> missing)> HasTables(IEnumerable<string> tableNames, CancellationToken ct = default)
         {
