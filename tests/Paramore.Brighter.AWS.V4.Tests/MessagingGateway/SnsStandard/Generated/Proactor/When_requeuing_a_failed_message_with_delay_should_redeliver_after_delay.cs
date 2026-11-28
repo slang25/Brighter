@@ -15,7 +15,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsStandard.Proactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("Sns")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelayAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

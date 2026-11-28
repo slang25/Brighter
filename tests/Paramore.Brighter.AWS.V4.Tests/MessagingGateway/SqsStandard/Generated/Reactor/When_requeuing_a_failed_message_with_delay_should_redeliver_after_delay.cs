@@ -14,7 +14,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SqsStandard.Reactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsStandard")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

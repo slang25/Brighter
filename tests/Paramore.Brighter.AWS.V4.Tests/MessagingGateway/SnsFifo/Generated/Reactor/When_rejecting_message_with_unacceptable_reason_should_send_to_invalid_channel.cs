@@ -15,7 +15,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsFifo.Reactor;
 /// absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("SnsFifo")]
+
 public class WhenRejectingMessageWithUnacceptableReasonShouldSendToInvalidChannel : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

@@ -14,7 +14,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SqsFifo.Reactor;
 /// receive is shorter than the delay but long enough to catch an immediate delivery.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsFifo")]
+
 public class WhenSendingADelayedMessageShouldDeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

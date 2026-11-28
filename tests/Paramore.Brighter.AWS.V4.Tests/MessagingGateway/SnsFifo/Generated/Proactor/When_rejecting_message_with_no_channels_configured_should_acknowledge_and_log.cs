@@ -18,7 +18,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsFifo.Proactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("SnsFifo")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLogAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

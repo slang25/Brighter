@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SqsStandard.Proactor;
 
 [Trait("Category", "Sqs")]
-[Collection("SqsStandard")]
+
 public class WhenRejectingMessageWithDeliveryErrorShouldSendToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

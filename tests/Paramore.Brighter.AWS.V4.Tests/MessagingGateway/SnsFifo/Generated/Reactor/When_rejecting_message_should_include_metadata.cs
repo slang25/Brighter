@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SnsFifo.Reactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsFifo")]
+
 public class WhenRejectingMessageShouldIncludeMetadata : IDisposable
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

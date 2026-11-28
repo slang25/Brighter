@@ -14,7 +14,7 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.SqsFifo.Reactor;
 /// because the call's own duration is the cost of asking the broker, not a delay on the message.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsFifo")]
+
 public class WhenRequeuingAFailedMessageWithZeroDelayShouldRedeliverImmediately : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
