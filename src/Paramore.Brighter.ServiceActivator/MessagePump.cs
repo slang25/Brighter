@@ -26,6 +26,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Paramore.Brighter.Logging;
 using Paramore.Brighter.Observability;
@@ -111,9 +112,29 @@ namespace Paramore.Brighter.ServiceActivator
         /// Sets the <see cref="TimeProvider"/> used by the pump. Defaults to TimeProviderSystem
         /// </summary>
         /// <remarks>
-        /// Allows you to override the time provider, intended for testing purposes. 
+        /// Allows you to override the time provider, intended for testing purposes. The pump also waits on it, for
+        /// <see cref="EmptyChannelDelay"/>, <see cref="ChannelFailureDelay"/> and <see cref="DontAckDelay"/>.
         /// </remarks>
         public TimeProvider PumpTimeProvider { get; set; }
+
+        private protected Task DelayAsync(TimeSpan delay) =>
+#if NET8_0_OR_GREATER
+            Task.Delay(delay, PumpTimeProvider);
+#else
+            PumpTimeProvider.Delay(delay);
+#endif
+
+        // On the system clock a delay task needs a thread-pool thread to wake it, and a Reactor's thread must not depend on the pool
+        private protected void Sleep(TimeSpan delay)
+        {
+            if (PumpTimeProvider == TimeProvider.System)
+            {
+                Thread.Sleep(delay);
+                return;
+            }
+
+            DelayAsync(delay).GetAwaiter().GetResult();
+        }
   
         /// <summary>
         /// How many times to requeue a message before discarding it
