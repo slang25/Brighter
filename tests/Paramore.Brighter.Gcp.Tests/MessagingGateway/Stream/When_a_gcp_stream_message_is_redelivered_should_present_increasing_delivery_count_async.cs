@@ -51,6 +51,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Stream;
 [Collection("Stream")]
 public class GcpStreamRedeliveryDeliveryCountProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -60,7 +62,6 @@ public class GcpStreamRedeliveryDeliveryCountProactorTests
     public async Task When_a_gcp_stream_message_is_redelivered_should_present_increasing_delivery_count_async()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpStreamMessageGatewayProvider();
 
@@ -104,7 +105,7 @@ public class GcpStreamRedeliveryDeliveryCountProactorTests
             // RecordingChannelAsync's remarks). GcpPubSubConsumerFactory caches one stream consumer
             // per subscription instance, so a second, separately-wrapped consumer would race the
             // real one for delivery — wrap the channel, not the consumer.
-            channel = new RecordingChannelAsync(realChannel, ConformanceDeferredPump.RecordHandledCounts);
+            channel = new RecordingChannelAsync(realChannel, _deferredPump.RecordHandledCounts);
 
             var cmd = new ConformanceDeferredCommand { Value = "stream redelivery delivery count test async" };
             var message = new Message(
@@ -117,13 +118,13 @@ public class GcpStreamRedeliveryDeliveryCountProactorTests
             // RequeueAsync Nacks the message (GcpStreamMessage.Reject()), which completes the local
             // reply and frees the client's flow-control slot immediately, so redelivery is prompt.
             // Quit once the handler has been invoked 3 times.
-            var pump = ConformanceDeferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -132,7 +133,7 @@ public class GcpStreamRedeliveryDeliveryCountProactorTests
             await pumping;
 
             // Assert — read the HandledCount sequence after pump quit-and-await
-            var counts = ConformanceDeferredPump.GetHandledCountLog(key);
+            var counts = _deferredPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -159,6 +160,8 @@ public class GcpStreamRedeliveryDeliveryCountProactorTests
 [Collection("StreamOrdering")]
 public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
 {
+    private readonly StreamOrderingPump _streamOrderingPump = new StreamOrderingPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -168,7 +171,6 @@ public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
     public async Task When_a_gcp_stream_ordering_message_is_redelivered_should_present_increasing_delivery_count_async()
     {
         // Arrange
-        StreamOrderingPump.ResetDispatchCount();
 
         var provider = new GcpStreamOrderingMessageGatewayProvider();
 
@@ -204,7 +206,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
         {
             producer = await provider.CreateProducerAsync(publication);
             var realChannel = await provider.CreateChannelAsync(subscription);
-            channel = new RecordingChannelAsync(realChannel, StreamOrderingPump.RecordHandledCounts);
+            channel = new RecordingChannelAsync(realChannel, _streamOrderingPump.RecordHandledCounts);
 
             var cmd = new StreamOrderingCommand { Value = "stream ordering redelivery delivery count test async" };
             var message = new Message(
@@ -213,13 +215,13 @@ public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
 
             await producer.SendAsync(message);
 
-            var pump = StreamOrderingPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _streamOrderingPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = StreamOrderingPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && StreamOrderingPump.GetDispatchCount(key) < 3)
+                   && _streamOrderingPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -227,7 +229,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
             channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
             await pumping;
 
-            var counts = StreamOrderingPump.GetHandledCountLog(key);
+            var counts = _streamOrderingPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -261,7 +263,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountProactorTests
 /// mock (C-10) — every call is forwarded to <paramref name="inner"/>; nothing is intercepted or
 /// stood in for. Takes a delegate rather than calling a fixed <c>ConformanceDeferredPump</c>
 /// because the Stream and StreamOrdering configurations generate distinct
-/// <c>ConformanceDeferredPump</c> classes (separate static state, one per namespace).
+/// <c>ConformanceDeferredPump</c> classes, one per namespace, each with its own instances.
 /// </remarks>
 file sealed class RecordingChannelAsync(IAmAChannelAsync inner, Action<Message[]> recordHandledCounts) : IAmAChannelAsync
 {

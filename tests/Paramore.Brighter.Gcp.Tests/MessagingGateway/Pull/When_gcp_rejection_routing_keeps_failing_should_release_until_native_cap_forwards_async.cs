@@ -50,13 +50,14 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 [Collection("Pull")]
 public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private static readonly string? ServiceAccount = GcpEmulatorIamMember.Value;
 
     [Fact]
     public async Task When_gcp_rejection_routing_keeps_failing_should_release_until_native_dead_letter_policy_forwards_the_message_without_rejection_metadata_async()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpPullMessageGatewayProvider();
 
@@ -139,7 +140,7 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
             await producer.SendAsync(message);
 
             // Act
-            var pump = ConformanceDeferredPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
@@ -157,7 +158,7 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
                 }
             }
 
-            var snapshotCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var snapshotCount = _deferredPump.GetDispatchCount(key);
 
             if (arrived)
             {
@@ -169,7 +170,7 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
             channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
             await pumping;
 
-            var finalCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var finalCount = _deferredPump.GetDispatchCount(key);
 
             if (!arrived)
             {
@@ -227,13 +228,14 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
 [Collection("PullOrdering")]
 public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapProactorTests
 {
+    private readonly PullOrderingPump _pullOrderingPump = new PullOrderingPump();
+
     private static readonly string? ServiceAccount = GcpEmulatorIamMember.Value;
 
     [Fact]
     public async Task When_gcp_pull_ordering_rejection_routing_keeps_failing_should_release_until_native_dead_letter_policy_forwards_the_message_without_rejection_metadata_async()
     {
         // Arrange
-        PullOrderingPump.ResetDispatchCount();
 
         var provider = new GcpPullOrderingMessageGatewayProvider();
 
@@ -317,7 +319,7 @@ public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapProactorTests
 
             await producer.SendAsync(message);
 
-            var pump = PullOrderingPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
+            var pump = _pullOrderingPump.CreateProactor(channel, 3, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = PullOrderingPump.KeyOf(message);
@@ -335,7 +337,7 @@ public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapProactorTests
                 }
             }
 
-            var snapshotCount = PullOrderingPump.GetDispatchCount(key);
+            var snapshotCount = _pullOrderingPump.GetDispatchCount(key);
 
             if (arrived)
             {
@@ -347,7 +349,7 @@ public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapProactorTests
             channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
             await pumping;
 
-            var finalCount = PullOrderingPump.GetDispatchCount(key);
+            var finalCount = _pullOrderingPump.GetDispatchCount(key);
 
             if (!arrived)
             {

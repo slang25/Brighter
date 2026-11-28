@@ -48,6 +48,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Stream;
 [Collection("Stream")]
 public class GcpStreamRedeliveryDeliveryCountReactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -57,7 +59,6 @@ public class GcpStreamRedeliveryDeliveryCountReactorTests
     public async Task When_a_gcp_stream_message_is_redelivered_should_present_increasing_delivery_count()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpStreamMessageGatewayProvider();
 
@@ -101,7 +102,7 @@ public class GcpStreamRedeliveryDeliveryCountReactorTests
             // RecordingChannelSync's remarks). GcpPubSubConsumerFactory caches one stream consumer
             // per subscription instance, so a second, separately-wrapped consumer would race the
             // real one for delivery — wrap the channel, not the consumer.
-            channel = new RecordingChannelSync(realChannel, ConformanceDeferredPump.RecordHandledCounts);
+            channel = new RecordingChannelSync(realChannel, _deferredPump.RecordHandledCounts);
 
             var cmd = new ConformanceDeferredCommand { Value = "stream redelivery delivery count test" };
             var message = new Message(
@@ -114,13 +115,13 @@ public class GcpStreamRedeliveryDeliveryCountReactorTests
             // Requeue Nacks the message (GcpStreamMessage.Reject()), which completes the local
             // reply and frees the client's flow-control slot immediately, so redelivery is prompt.
             // Quit once the handler has been invoked 3 times.
-            var pump = ConformanceDeferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -129,7 +130,7 @@ public class GcpStreamRedeliveryDeliveryCountReactorTests
             await pumping;
 
             // Assert — read the HandledCount sequence after pump quit-and-await
-            var counts = ConformanceDeferredPump.GetHandledCountLog(key);
+            var counts = _deferredPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -156,6 +157,8 @@ public class GcpStreamRedeliveryDeliveryCountReactorTests
 [Collection("StreamOrdering")]
 public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
 {
+    private readonly StreamOrderingPump _streamOrderingPump = new StreamOrderingPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -165,7 +168,6 @@ public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
     public async Task When_a_gcp_stream_ordering_message_is_redelivered_should_present_increasing_delivery_count()
     {
         // Arrange
-        StreamOrderingPump.ResetDispatchCount();
 
         var provider = new GcpStreamOrderingMessageGatewayProvider();
 
@@ -201,7 +203,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
         {
             producer = provider.CreateProducer(publication);
             var realChannel = provider.CreateChannel(subscription);
-            channel = new RecordingChannelSync(realChannel, StreamOrderingPump.RecordHandledCounts);
+            channel = new RecordingChannelSync(realChannel, _streamOrderingPump.RecordHandledCounts);
 
             var cmd = new StreamOrderingCommand { Value = "stream ordering redelivery delivery count test" };
             var message = new Message(
@@ -210,13 +212,13 @@ public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
 
             producer.Send(message);
 
-            var pump = StreamOrderingPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _streamOrderingPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = StreamOrderingPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && StreamOrderingPump.GetDispatchCount(key) < 3)
+                   && _streamOrderingPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -224,7 +226,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
             channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
             await pumping;
 
-            var counts = StreamOrderingPump.GetHandledCountLog(key);
+            var counts = _streamOrderingPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -258,7 +260,7 @@ public class GcpStreamOrderingRedeliveryDeliveryCountReactorTests
 /// mock (C-10) — every call is forwarded to <paramref name="inner"/>; nothing is intercepted or
 /// stood in for. Takes a delegate rather than calling a fixed <c>ConformanceDeferredPump</c>
 /// because the Stream and StreamOrdering configurations generate distinct
-/// <c>ConformanceDeferredPump</c> classes (separate static state, one per namespace).
+/// <c>ConformanceDeferredPump</c> classes, one per namespace, each with its own instances.
 /// </remarks>
 file sealed class RecordingChannelSync(IAmAChannelSync inner, Action<Message[]> recordHandledCounts) : IAmAChannelSync
 {

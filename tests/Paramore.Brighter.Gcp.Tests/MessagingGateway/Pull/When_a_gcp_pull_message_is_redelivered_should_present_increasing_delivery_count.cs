@@ -48,6 +48,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 [Collection("Pull")]
 public class GcpPullRedeliveryDeliveryCountReactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -57,7 +59,6 @@ public class GcpPullRedeliveryDeliveryCountReactorTests
     public async Task When_a_gcp_pull_message_is_redelivered_should_present_increasing_delivery_count()
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpPullMessageGatewayProvider();
 
@@ -99,7 +100,7 @@ public class GcpPullRedeliveryDeliveryCountReactorTests
             var realChannel = provider.CreateChannel(subscription);
             // Wrap the channel the provider returns to record each delivery's HandledCount (see
             // RecordingChannelSync's remarks).
-            channel = new RecordingChannelSync(realChannel, ConformanceDeferredPump.RecordHandledCounts);
+            channel = new RecordingChannelSync(realChannel, _deferredPump.RecordHandledCounts);
 
             var cmd = new ConformanceDeferredCommand { Value = "pull redelivery delivery count test" };
             var message = new Message(
@@ -111,13 +112,13 @@ public class GcpPullRedeliveryDeliveryCountReactorTests
             // Act — run the production pump with no Brighter-side budget; the pull consumer's
             // Requeue issues ModifyAckDeadline(..., 0), making the message immediately
             // redeliverable. Quit once the handler has been invoked 3 times.
-            var pump = ConformanceDeferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+                   && _deferredPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -126,7 +127,7 @@ public class GcpPullRedeliveryDeliveryCountReactorTests
             await pumping;
 
             // Assert — read the HandledCount sequence after pump quit-and-await
-            var counts = ConformanceDeferredPump.GetHandledCountLog(key);
+            var counts = _deferredPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -153,6 +154,8 @@ public class GcpPullRedeliveryDeliveryCountReactorTests
 [Collection("PullOrdering")]
 public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
 {
+    private readonly PullOrderingPump _pullOrderingPump = new PullOrderingPump();
+
     /// <summary>
     /// With <c>requeueCount: -1</c> and a native <c>DeadLetterPolicy</c> (M = 5), a pump running
     /// over a deferring handler presents a strictly increasing <c>HandledCount</c> on each
@@ -162,7 +165,6 @@ public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
     public async Task When_a_gcp_pull_ordering_message_is_redelivered_should_present_increasing_delivery_count()
     {
         // Arrange
-        PullOrderingPump.ResetDispatchCount();
 
         var provider = new GcpPullOrderingMessageGatewayProvider();
 
@@ -198,7 +200,7 @@ public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
         {
             producer = provider.CreateProducer(publication);
             var realChannel = provider.CreateChannel(subscription);
-            channel = new RecordingChannelSync(realChannel, PullOrderingPump.RecordHandledCounts);
+            channel = new RecordingChannelSync(realChannel, _pullOrderingPump.RecordHandledCounts);
 
             var cmd = new PullOrderingCommand { Value = "pull ordering redelivery delivery count test" };
             var message = new Message(
@@ -207,13 +209,13 @@ public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
 
             producer.Send(message);
 
-            var pump = PullOrderingPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+            var pump = _pullOrderingPump.CreateReactor(channel, -1, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = PullOrderingPump.KeyOf(message);
             var stopwatch = Stopwatch.StartNew();
             while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-                   && PullOrderingPump.GetDispatchCount(key) < 3)
+                   && _pullOrderingPump.GetDispatchCount(key) < 3)
             {
                 await Task.Delay(100);
             }
@@ -221,7 +223,7 @@ public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
             channel.Enqueue(MessageFactory.CreateQuitMessage(routingKey));
             await pumping;
 
-            var counts = PullOrderingPump.GetHandledCountLog(key);
+            var counts = _pullOrderingPump.GetHandledCountLog(key);
             Assert.True(counts.Count >= 3,
                 $"expected at least 3 deliveries but recorded {counts.Count}");
 
@@ -253,8 +255,7 @@ public class GcpPullOrderingRedeliveryDeliveryCountReactorTests
 /// consumer) cannot be used here; the same approach as <c>RequeueCountingChannelSync</c>, task 6.6. This is not a mock
 /// (C-10) — every call is forwarded to <paramref name="inner"/>; nothing is intercepted or stood in
 /// for. Takes a delegate rather than calling a fixed <c>ConformanceDeferredPump</c> because the
-/// Pull and PullOrdering configurations generate distinct <c>ConformanceDeferredPump</c> classes
-/// (separate static state, one per namespace).
+/// Pull and PullOrdering configurations generate distinct <c>ConformanceDeferredPump</c> classes, one per namespace, each with its own instances.
 /// </remarks>
 file sealed class RecordingChannelSync(IAmAChannelSync inner, Action<Message[]> recordHandledCounts) : IAmAChannelSync
 {

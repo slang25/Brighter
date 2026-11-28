@@ -46,6 +46,8 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 [Collection("Pull")]
 public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     /// <summary>
     /// With a budget of <paramref name="requeueCount"/>, the handler is invoked exactly once, the
     /// channel's observed <c>RequeueAsync</c> count is 0, and a <c>DeliveryError</c> rejection is
@@ -59,7 +61,6 @@ public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTe
         int requeueCount)
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new GcpPullMessageGatewayProvider();
 
@@ -110,7 +111,7 @@ public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTe
             // Under mutation (a) (DiscardRequeuedMessagesEnabled returns RequeueCount > 0 instead of
             // RequeueCount != -1), the 0 and -3 rows requeue forever — we bound the run by polling
             // until the DLQ copy arrives or a 30-second window elapses, then sending Quit.
-            var pump = ConformanceDeferredPump.CreateProactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
@@ -135,12 +136,12 @@ public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTe
             // Under mutation (b) HandledCountReached uses > instead of >=, so the 1 row requeues
             // repeatedly instead of rejecting; requeue count is > 0 instead of 0. Checked first so
             // this assertion is the one that surfaces under mutation (b).
-            var requeueCountActual = ConformanceDeferredPump.GetRequeueCount(key);
+            var requeueCountActual = _deferredPump.GetRequeueCount(key);
             Assert.Equal(0, requeueCountActual);
 
             // Under mutation (a) the 0 and -3 rows requeue forever, so dispatch count > 1 and the
             // assertion below fails.
-            var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var dispatchCount = _deferredPump.GetDispatchCount(key);
             Assert.Equal(1, dispatchCount);
 
             // A DeliveryError rejection was issued — the DLQ copy must carry rejectionReason.
@@ -160,7 +161,7 @@ public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTe
 
 /// <summary>
 /// Forwards every call to <paramref name="inner"/> unchanged except <c>RequeueAsync</c>, which it
-/// also records via <see cref="ConformanceDeferredPump.IncrementRequeueCount"/> before delegating.
+/// also records via <see cref="_deferredPump.IncrementRequeueCount"/> before delegating.
 /// </summary>
 /// <remarks>
 /// Wraps the channel rather than the consumer: for Pub/Sub <see cref="SubscriptionMode.Stream"/>,
@@ -171,6 +172,8 @@ public class GcpPullBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTe
 /// </remarks>
 file sealed class RequeueCountingChannelAsync(IAmAChannelAsync inner) : IAmAChannelAsync
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     public ChannelName Name => inner.Name;
     public RoutingKey RoutingKey => inner.RoutingKey;
     public void Enqueue(params Message[] message) => inner.Enqueue(message);
@@ -188,7 +191,7 @@ file sealed class RequeueCountingChannelAsync(IAmAChannelAsync inner) : IAmAChan
     public async Task<bool> RequeueAsync(Message message, TimeSpan? timeOut = null,
         CancellationToken cancellationToken = default)
     {
-        ConformanceDeferredPump.IncrementRequeueCount(message);
+        _deferredPump.IncrementRequeueCount(message);
         return await inner.RequeueAsync(message, timeOut, cancellationToken);
     }
 
