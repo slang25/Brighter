@@ -133,7 +133,7 @@ namespace Paramore.Brighter.ServiceActivator
                             Log.BrokenCircuitException(s_logger, Channel.Name, Channel.RoutingKey.Value, Environment.CurrentManagedThreadId);
                             receiveSpan?.AddException(ex);
                             receiveSpan?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                            Thread.Sleep(ChannelFailureDelay); //-- pause pump; blocks consuming thread on empty queue;
+                            Sleep(ChannelFailureDelay); //-- pause pump; blocks consuming thread on empty queue;
                             continue;
                         }
                         catch (ChannelFailureException ex)
@@ -142,7 +142,7 @@ namespace Paramore.Brighter.ServiceActivator
                             Log.ChannelFailureException(s_logger, Channel.Name, Channel.RoutingKey.Value, Environment.CurrentManagedThreadId);
                             receiveSpan?.AddException(ex);
                             receiveSpan?.SetStatus(ActivityStatusCode.Error, ex.Message);
-                            Thread.Sleep(ChannelFailureDelay); //-- pause pump; blocks consuming thread on empty queue;
+                            Sleep(ChannelFailureDelay); //-- pause pump; blocks consuming thread on empty queue;
                             continue;
                         }
                         catch (Exception ex)
@@ -167,7 +167,7 @@ namespace Paramore.Brighter.ServiceActivator
                         if (message.Header.MessageType == MessageType.MT_NONE)
 #pragma warning restore CS0618
                         {
-                            Thread.Sleep(EmptyChannelDelay); //-- pause pump; blocks consuming thread on empty queue;
+                            Sleep(EmptyChannelDelay); //-- pause pump; blocks consuming thread on empty queue;
                             continue;
                         }
 
@@ -292,7 +292,7 @@ namespace Paramore.Brighter.ServiceActivator
                                 processSpan?.SetStatus(ActivityStatusCode.Error, $"Don't Ack Thrown. Not acknowledging message {message.Id}");
                                 Channel.Nack(message);
                                 IncrementUnacceptableMessageCount();
-                                Thread.Sleep(DontAckDelay);
+                                Sleep(DontAckDelay);
                                 continue;
                             }
 
@@ -351,7 +351,7 @@ namespace Paramore.Brighter.ServiceActivator
                             processSpan?.SetStatus(ActivityStatusCode.Error, $"Don't Ack Thrown. Not acknowledging message {message.Id}");
                             Channel.Nack(message);
                             IncrementUnacceptableMessageCount();
-                            Thread.Sleep(DontAckDelay);
+                            Sleep(DontAckDelay);
                             continue;
                         }
                         catch (RejectMessageAction rejectMessageAction)
@@ -565,7 +565,7 @@ namespace Paramore.Brighter.ServiceActivator
                 Log.FailedToNackAfterRequeue(s_logger, exception, message.Id.Value, Channel.Name, Channel.RoutingKey.Value, Environment.CurrentManagedThreadId);
             }
 
-            Thread.Sleep(DontAckDelay);
+            Sleep(DontAckDelay);
         }
         
         private IRequest TranslateMessage(Message message, RequestContext requestContext, Action<object> onPipelineCreated)
