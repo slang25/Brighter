@@ -35,7 +35,8 @@ public class SnsSchedulingAsyncMessageTest : IAsyncDisposable
             routingKey: routingKey,
             bufferSize: BufferSize,
             makeChannels: OnMissingChannel.Create,
-            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } })
+            queueAttributes: new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }),
+            topicAttributes: new SnsAttributes(tags: [new Tag { Key = "Environment", Value = "Test" }])
         )).GetAwaiter().GetResult();
 
         //we want to access via a consumer, to receive multiple messages - we don't want to expose on channel
@@ -48,7 +49,7 @@ public class SnsSchedulingAsyncMessageTest : IAsyncDisposable
         _messageProducer.SendAsync(new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
                 correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
-            new MessageBody("test content one")
+            new MessageBody("test content one", _contentType)
         )).GetAwaiter().GetResult();
 
         _consumer.Purge();
@@ -67,16 +68,16 @@ public class SnsSchedulingAsyncMessageTest : IAsyncDisposable
         var message = new Message(
             new MessageHeader(Guid.NewGuid().ToString(), routingKey, MessageType.MT_COMMAND,
                 correlationId: Guid.NewGuid().ToString(), contentType: _contentType),
-            new MessageBody("test content one")
+            new MessageBody("test content one", _contentType)
         );
 
         var scheduler = (IAmAMessageSchedulerAsync)_factory.Create(null!);
-        await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
-        await AwsTestEnvironment.WaitForSchedulerAsync(TimeSpan.FromMinutes(1));
+        var id = await scheduler.ScheduleAsync(message, TimeSpan.FromMinutes(1));
+        await AwsTestEnvironment.WaitForSchedulerAsync(id, TimeSpan.FromMinutes(1));
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = await _consumer.ReceiveAsync(TimeSpan.FromMinutes(1));
+            var messages = await _consumer.ReceiveAsync(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)

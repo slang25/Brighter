@@ -48,14 +48,18 @@ internal static class AwsTestEnvironment
     }
 
     /// <summary>
-    /// Lets <paramref name="delay"/> pass for the scheduler. Against AWS that means waiting for it; in memory the
-    /// schedules due by then fire at once.
+    /// Lets <paramref name="delay"/> pass for the schedule <paramref name="scheduleId"/>. Against AWS that means
+    /// waiting for it; in memory the schedule fires at once if it is due by then. Other tests' schedules are left
+    /// alone, so that a test running alongside does not see its schedule fire early.
     /// </summary>
-    public static Task WaitForSchedulerAsync(TimeSpan delay) =>
-        IsInMemory ? s_scheduler.FireSchedulesDueByAsync(DateTimeOffset.UtcNow.Add(delay)) : Task.Delay(delay);
+    public static Task WaitForSchedulerAsync(string scheduleId, TimeSpan delay) =>
+        IsInMemory
+            ? s_scheduler.FireScheduleIfDueByAsync(scheduleId, DateTimeOffset.UtcNow.Add(delay))
+            : Task.Delay(delay);
 
     /// <inheritdoc cref="WaitForSchedulerAsync"/>
-    public static void WaitForScheduler(TimeSpan delay) => WaitForSchedulerAsync(delay).GetAwaiter().GetResult();
+    public static void WaitForScheduler(string scheduleId, TimeSpan delay) =>
+        WaitForSchedulerAsync(scheduleId, delay).GetAwaiter().GetResult();
 
     private static HttpMessageHandler HandlerForUnemulatedService(string serviceName) => serviceName switch
     {

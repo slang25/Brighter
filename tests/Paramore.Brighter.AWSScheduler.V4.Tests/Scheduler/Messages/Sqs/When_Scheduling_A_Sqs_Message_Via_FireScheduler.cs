@@ -41,7 +41,7 @@ public class SqsSchedulingMessageViaFireSchedulerTest : IDisposable
         //just for the tests, so create a new consumer from the properties
         _consumer = new SqsMessageConsumer(awsConnection, channel.Name.ToValidSQSQueueName(), BufferSize);
         _messageProducer = new SqsMessageProducer(awsConnection,
-            new SqsPublication { MakeChannels = OnMissingChannel.Create, QueueAttributes = new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }) });
+            new SqsPublication { ChannelName = new ChannelName(_queueName), MakeChannels = OnMissingChannel.Create, QueueAttributes = new SqsAttributes(tags: new Dictionary<string, string> { { "Environment", "Test" } }) });
 
         _factory = new AwsSchedulerFactory(awsConnection, "brighter-scheduler")
         {
@@ -62,14 +62,14 @@ public class SqsSchedulingMessageViaFireSchedulerTest : IDisposable
         );
 
         var scheduler = (IAmAMessageSchedulerSync)_factory.Create(null!)!;
-        scheduler.Schedule(message, TimeSpan.FromMinutes(1));
+        var id = scheduler.Schedule(message, TimeSpan.FromMinutes(1));
 
-        AwsTestEnvironment.WaitForScheduler(TimeSpan.FromMinutes(1));
+        AwsTestEnvironment.WaitForScheduler(id, TimeSpan.FromMinutes(1));
 
         var stopAt = DateTimeOffset.UtcNow.AddMinutes(2);
         while (stopAt > DateTimeOffset.UtcNow)
         {
-            var messages = _consumer.Receive(TimeSpan.FromMinutes(1));
+            var messages = _consumer.Receive(TimeSpan.FromSeconds(20));
             Assert.Single(messages);
 
             if (messages[0].Header.MessageType != MessageType.MT_NONE)
