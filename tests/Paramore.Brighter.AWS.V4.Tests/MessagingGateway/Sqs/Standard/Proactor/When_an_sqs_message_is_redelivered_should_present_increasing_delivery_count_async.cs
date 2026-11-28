@@ -46,12 +46,13 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Proactor;
 [Collection("SqsStandard")]
 public class SqsRedeliveryDeliveryCountTestsAsync : IDisposable, IAsyncDisposable
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
 
     public SqsRedeliveryDeliveryCountTestsAsync()
     {
-        ConformanceDeferredPump.ResetDispatchCount();
         _awsConnection = GatewayFactory.CreateFactory();
         _channelFactory = new ChannelFactory(_awsConnection);
     }
@@ -90,7 +91,7 @@ public class SqsRedeliveryDeliveryCountTestsAsync : IDisposable, IAsyncDisposabl
         _channelFactory.CreateAsyncChannel(subscription);
 
         var asyncConsumer = new SqsMessageConsumerFactory(_awsConnection).CreateAsync(subscription);
-        var channel = ConformanceDeferredPump.CreateRecordingChannelAsync(channelName, routingKey, asyncConsumer);
+        var channel = _deferredPump.CreateRecordingChannelAsync(channelName, routingKey, asyncConsumer);
 
         var producer = new SnsMessageProducer(_awsConnection, new SnsPublication
         {
@@ -107,13 +108,13 @@ public class SqsRedeliveryDeliveryCountTestsAsync : IDisposable, IAsyncDisposabl
         await producer.SendAsync(message);
 
         // Act — run the production pump with no budget; quit when the handler has been invoked 3 times
-        var pump = ConformanceDeferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+        var pump = _deferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         var key = ConformanceDeferredPump.KeyOf(message);
         var stopwatch = Stopwatch.StartNew();
         while (stopwatch.Elapsed < TimeSpan.FromSeconds(60)
-               && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+               && _deferredPump.GetDispatchCount(key) < 3)
         {
             await Task.Delay(100);
         }
@@ -122,7 +123,7 @@ public class SqsRedeliveryDeliveryCountTestsAsync : IDisposable, IAsyncDisposabl
         await pumping;
 
         // Assert — read HandledCount sequence after pump quit-and-await (R-27(c) observation window)
-        var counts = ConformanceDeferredPump.GetHandledCountLog(key);
+        var counts = _deferredPump.GetHandledCountLog(key);
         Assert.True(counts.Count >= 3,
             $"expected at least 3 deliveries but recorded {counts.Count}");
 

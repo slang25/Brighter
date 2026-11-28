@@ -51,6 +51,8 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Reactor;
 [Collection("SqsStandard")]
 public class SqsNativeRedriveLimitBelowBudgetReactorTests : IDisposable, IAsyncDisposable
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
@@ -58,7 +60,6 @@ public class SqsNativeRedriveLimitBelowBudgetReactorTests : IDisposable, IAsyncD
 
     public SqsNativeRedriveLimitBelowBudgetReactorTests()
     {
-        ConformanceDeferredPump.ResetDispatchCount();
         _awsConnection = GatewayFactory.CreateFactory();
         _channelFactory = new ChannelFactory(_awsConnection);
     }
@@ -137,7 +138,7 @@ public class SqsNativeRedriveLimitBelowBudgetReactorTests : IDisposable, IAsyncD
 
         // Wrap the underlying consumer in a recording decorator so dispatch counts are observable
         var consumer = new SqsMessageConsumerFactory(_awsConnection).Create(subscription);
-        var channel = ConformanceDeferredPump.CreateRecordingChannel(channelName, routingKey, consumer);
+        var channel = _deferredPump.CreateRecordingChannel(channelName, routingKey, consumer);
 
         var producer = new SnsMessageProducer(_awsConnection, new SnsPublication
         {
@@ -160,13 +161,13 @@ public class SqsNativeRedriveLimitBelowBudgetReactorTests : IDisposable, IAsyncD
         // Under the mutation DeliveryCount.Resolve returns Normalise(brokerCount)*5, the third receive
         // presents count 10, Brighter dead-letters to the Brighter DLQ, and the native target stays
         // empty; the 90 s bound prevents a hang while waiting for a 4th dispatch that never comes.
-        var pump = ConformanceDeferredPump.CreateReactor(channel, 10, TimeSpan.FromMilliseconds(5000));
+        var pump = _deferredPump.CreateReactor(channel, 10, TimeSpan.FromMilliseconds(5000));
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         var key = ConformanceDeferredPump.KeyOf(message);
         var stopwatch = Stopwatch.StartNew();
         while (stopwatch.Elapsed < TimeSpan.FromSeconds(90)
-               && ConformanceDeferredPump.GetDispatchCount(key) < 3)
+               && _deferredPump.GetDispatchCount(key) < 3)
         {
             await Task.Delay(100);
         }

@@ -51,13 +51,14 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Proactor;
 [Collection("SqsStandard")]
 public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDisposable
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
 
     public SqsBudgetMinusOneNeverRejectsProactorTests()
     {
-        ConformanceDeferredPump.ResetDispatchCount();
         _awsConnection = GatewayFactory.CreateFactory();
         _channelFactory = new ChannelFactory(_awsConnection);
     }
@@ -116,7 +117,7 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
 
         // Wrap the underlying consumer in a recording decorator so dispatch counts are observable.
         var asyncConsumer = new SqsMessageConsumerFactory(_awsConnection).CreateAsync(subscription);
-        var channel = ConformanceDeferredPump.CreateRecordingChannelAsync(channelName, routingKey, asyncConsumer);
+        var channel = _deferredPump.CreateRecordingChannelAsync(channelName, routingKey, asyncConsumer);
 
         var producer = new SnsMessageProducer(_awsConnection, new SnsPublication
         {
@@ -139,7 +140,7 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
         // HandledCountReached(-1) is true on the first deferral (HandledCount 0 >= -1), so
         // dispatch count stays at 1 and the DLQ receives the message — the test then fails on
         // the "dispatch count > 3" assertion.
-        var pump = ConformanceDeferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
+        var pump = _deferredPump.CreateProactor(channel, -1, TimeSpan.FromMilliseconds(5000));
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         await Task.Delay(TimeSpan.FromSeconds(60));
@@ -148,7 +149,7 @@ public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDis
         await pumping;
 
         var key = ConformanceDeferredPump.KeyOf(message);
-        var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+        var dispatchCount = _deferredPump.GetDispatchCount(key);
 
         // Assert — R-6 / AC-5: handler invoked more than 3 times with budget -1
         Assert.True(dispatchCount > 3,

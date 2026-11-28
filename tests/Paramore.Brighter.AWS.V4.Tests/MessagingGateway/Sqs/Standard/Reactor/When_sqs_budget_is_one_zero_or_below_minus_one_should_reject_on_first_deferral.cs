@@ -47,13 +47,14 @@ namespace Paramore.Brighter.AWS.V4.Tests.MessagingGateway.Sqs.Standard.Reactor;
 [Collection("SqsStandard")]
 public class SqsBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralReactorV4Tests : IDisposable, IAsyncDisposable
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private readonly AWSMessagingGatewayConnection _awsConnection;
     private readonly ChannelFactory _channelFactory;
     private ChannelFactory? _dlqChannelFactory;
 
     public SqsBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralReactorV4Tests()
     {
-        ConformanceDeferredPump.ResetDispatchCount();
         _awsConnection = GatewayFactory.CreateFactory();
         _channelFactory = new ChannelFactory(_awsConnection);
     }
@@ -116,7 +117,7 @@ public class SqsBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralReactorV4Tests
         // Wrap the underlying consumer in a recording decorator so dispatch and requeue counts
         // are observable.
         var consumer = new SqsMessageConsumerFactory(_awsConnection).Create(subscription);
-        var channel = ConformanceDeferredPump.CreateRecordingChannel(channelName, routingKey, consumer);
+        var channel = _deferredPump.CreateRecordingChannel(channelName, routingKey, consumer);
 
         var producer = new SnsMessageProducer(_awsConnection, new SnsPublication
         {
@@ -136,7 +137,7 @@ public class SqsBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralReactorV4Tests
         // Under mutation (a) (DiscardRequeuedMessagesEnabled returns RequeueCount > 0 instead of
         // RequeueCount != -1), the 0 and -3 rows requeue forever — we bound the run by polling
         // until the DLQ copy arrives or a 30-second window elapses, then sending Quit.
-        var pump = ConformanceDeferredPump.CreateReactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
+        var pump = _deferredPump.CreateReactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
         var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
         var key = ConformanceDeferredPump.KeyOf(message);
@@ -159,12 +160,12 @@ public class SqsBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralReactorV4Tests
         // Under mutation (b) HandledCountReached uses > instead of >=, so the 1 row requeues
         // once before rejecting; requeue count is 1 instead of 0.  Checked first so this
         // assertion is the one that surfaces under mutation (b).
-        var requeueCountActual = ConformanceDeferredPump.GetRequeueCount(key);
+        var requeueCountActual = _deferredPump.GetRequeueCount(key);
         Assert.Equal(0, requeueCountActual);
 
         // Under mutation (a) the 0 and -3 rows requeue forever, so dispatch count > 1 and the
         // assertion below fails.
-        var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+        var dispatchCount = _deferredPump.GetDispatchCount(key);
         Assert.Equal(1, dispatchCount);
 
         // A DeliveryError rejection was issued — the DLQ copy must carry rejectionReason.

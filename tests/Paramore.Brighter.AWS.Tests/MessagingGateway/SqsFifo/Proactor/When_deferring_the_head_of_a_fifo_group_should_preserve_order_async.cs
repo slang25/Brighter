@@ -38,6 +38,8 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsFifo.Proactor;
 [Collection("SqsFifo")]
 public class SqsFifoDeferredOrderingAsyncTests : IAsyncLifetime
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private readonly SqsFifoMessageGatewayProvider _provider = new();
     private IAmAMessageProducerAsync _producer;
     private IAmAChannelAsync _channel;
@@ -75,8 +77,7 @@ public class SqsFifoDeferredOrderingAsyncTests : IAsyncLifetime
             await _producer.SendAsync(message);
         }
 
-        ConformanceDeferredPump.ResetDispatchCount();
-        var pump = ConformanceDeferredPump.CreateProactor(pumpChannel, -1, TimeSpan.FromSeconds(1));
+        var pump = _deferredPump.CreateProactor(pumpChannel, -1, TimeSpan.FromSeconds(1));
         pump.RequeueDelay = TimeSpan.FromSeconds(10);
 
         // Act
@@ -97,9 +98,9 @@ public class SqsFifoDeferredOrderingAsyncTests : IAsyncLifetime
 
         // Assert
         Assert.True(pumpChannel.RequeueSucceeded);
-        Assert.Equal(1, ConformanceDeferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[0])));
-        Assert.Equal(0, ConformanceDeferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[1])));
-        Assert.Equal(0, ConformanceDeferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[2])));
+        Assert.Equal(1, _deferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[0])));
+        Assert.Equal(0, _deferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[1])));
+        Assert.Equal(0, _deferredPump.GetDispatchCount(ConformanceDeferredPump.KeyOf(_messages[2])));
         var beforeDelay = await _channel.ReceiveAsync(TimeSpan.FromSeconds(2));
         Assert.Equal(MessageType.MT_NONE, beforeDelay.Header.MessageType);
 

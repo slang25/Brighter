@@ -69,11 +69,11 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Proactor;
 /// </para>
 /// </remarks>
 [Trait("Category", "RocketMQ")]
-// Shares ConformanceDeferredPump's static dispatch counter with the generated pump tests, so it runs
-// in their collection: a ResetDispatchCount from a parallel test would wipe this test's count.
 [Collection("RocketMQMessagingGateway")]
 public class RocketMqBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorTests
 {
+    private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
+
     private const string Topic = "rmq_budget_first_p";
     private const string DlqTopic = "rmq_budget_first_p_DLQ";
     private static readonly TimeSpan s_invisibilityTimeout = TimeSpan.FromSeconds(10);
@@ -93,7 +93,6 @@ public class RocketMqBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorT
         int requeueCount)
     {
         // Arrange
-        ConformanceDeferredPump.ResetDispatchCount();
 
         var provider = new RocketMqMessageGatewayProvider();
         var routingKey = new RoutingKey(Topic);
@@ -130,7 +129,7 @@ public class RocketMqBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorT
             // the delivery-budget rule under test (that rule lives in Reactor/Proactor, not here).
             var innerConsumer = new RocketMessageConsumerFactory(GatewayFactory.CreateConnection())
                 .CreateAsync(subscription);
-            channel = ConformanceDeferredPump.CreateRecordingChannelAsync(
+            channel = _deferredPump.CreateRecordingChannelAsync(
                 subscription.ChannelName, routingKey, innerConsumer);
 
             var cmd = new ConformanceDeferredCommand { Value = $"budget {requeueCount} rejects on first deferral" };
@@ -144,7 +143,7 @@ public class RocketMqBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorT
             // Under mutation (a) (DiscardRequeuedMessagesEnabled returns RequeueCount > 0 instead of
             // RequeueCount != -1), the 0 and -3 rows requeue indefinitely and never reach the DLQ —
             // bound the run by polling until the DLQ copy arrives or a 30 s window elapses, then send Quit.
-            var pump = ConformanceDeferredPump.CreateProactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
+            var pump = _deferredPump.CreateProactor(channel, requeueCount, TimeSpan.FromMilliseconds(5000));
             var pumping = Task.Factory.StartNew(() => pump.Run(), TaskCreationOptions.LongRunning);
 
             var key = ConformanceDeferredPump.KeyOf(message);
@@ -159,12 +158,12 @@ public class RocketMqBudgetOneZeroOrBelowMinusOneRejectsOnFirstDeferralProactorT
             // Under mutation (b) HandledCountReached uses > instead of >=, so the 1 row requeues
             // once instead of rejecting on the first deferral; requeue count is > 0 instead of 0.
             // Checked first so this assertion is the one that surfaces under mutation (b).
-            var requeueCountActual = ConformanceDeferredPump.GetRequeueCount(key);
+            var requeueCountActual = _deferredPump.GetRequeueCount(key);
             Assert.Equal(0, requeueCountActual);
 
             // Under mutation (a) the 0 and -3 rows requeue instead of rejecting, and the requeue
             // redelivers them within the 30 s poll window, so the dispatch count exceeds 1.
-            var dispatchCount = ConformanceDeferredPump.GetDispatchCount(key);
+            var dispatchCount = _deferredPump.GetDispatchCount(key);
             Assert.Equal(1, dispatchCount);
 
             // A DeliveryError rejection was issued — the DLQ copy must carry rejectionReason.
