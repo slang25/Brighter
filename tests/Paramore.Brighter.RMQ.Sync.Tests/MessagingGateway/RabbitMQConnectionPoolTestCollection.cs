@@ -28,9 +28,18 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway;
 
 /// <summary>
-/// Runs connection shutdown and replacement tests without other collections
-/// borrowing the same process-wide pooled connections concurrently.
+/// Runs the tests that reset, close or count the references of the pooled RabbitMQ connection, or
+/// can make the broker close it, on their own after every other test has finished.
 /// </summary>
+/// <remarks>
+/// <see cref="Paramore.Brighter.MessagingGateway.RMQ.Sync.RmqMessageGatewayConnectionPool"/> is
+/// static and keys a connection by its credentials, host, port and virtual host, so every test that
+/// connects the same way shares one connection. Resetting or closing it would break any test using it
+/// at the time, and a reference count or connection name read from it would include those tests'.
+/// A consumer disposed with messages still in its buffer nacks them as its channel closes; a nack
+/// that reaches the broker after the close is a connection error, and the broker closes the shared
+/// connection. The requeue delay test times its requeue, which waits on the pool while it is busy.
+/// </remarks>
 [CollectionDefinition("RMQ connection pool", DisableParallelization = true)]
 public class RabbitMQConnectionPoolTestCollection
 {
