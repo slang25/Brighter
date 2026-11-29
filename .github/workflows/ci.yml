@@ -365,8 +365,10 @@ jobs:
           dotnet-version: |
             9.0.x
             10.0.x
+      # The tests mostly wait on the broker rather than the CPU, so they run sixteen at a time
+      # rather than one per core.
       - name: RMQ Async Transport Tests
-        run: dotnet test ./tests/Paramore.Brighter.RMQ.Async.Tests/Paramore.Brighter.RMQ.Async.Tests.csproj --filter "Fragile!=CI&Requires!=Docker-mTLS&Category!=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+        run: dotnet test ./tests/Paramore.Brighter.RMQ.Async.Tests/Paramore.Brighter.RMQ.Async.Tests.csproj --filter "Fragile!=CI&Requires!=Docker-mTLS&Category!=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n -- xUnit.MaxParallelThreads=16
 
   rabbitmq-sync-ci:
     runs-on: ubuntu-latest
