@@ -14,7 +14,7 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Reactor;
 /// because the call's own duration is the cost of asking the broker, not a delay on the message.
 /// </summary>
 [Trait("Category", "RocketMQ")]
-[Collection("RocketMQMessagingGateway")]
+
 public class WhenRequeuingAFailedMessageWithZeroDelayShouldRedeliverImmediately : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
