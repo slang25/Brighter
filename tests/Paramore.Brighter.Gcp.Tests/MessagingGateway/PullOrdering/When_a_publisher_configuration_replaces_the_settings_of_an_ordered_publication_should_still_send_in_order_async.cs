@@ -42,7 +42,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering;
 /// ordering switched off the Google client refuses the send.
 /// </summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
 public class GcpOrderedPublicationSettingsReplacedAsyncTests
 {
     [Fact]

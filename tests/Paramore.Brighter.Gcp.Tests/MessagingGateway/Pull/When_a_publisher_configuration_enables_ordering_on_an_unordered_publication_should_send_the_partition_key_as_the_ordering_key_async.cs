@@ -42,7 +42,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// asked for is kept.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpOrderingEnabledByConfigurationAsyncTests
 {
     [Fact]

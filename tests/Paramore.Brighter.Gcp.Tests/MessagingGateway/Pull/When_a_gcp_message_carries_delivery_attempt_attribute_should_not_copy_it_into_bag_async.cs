@@ -38,7 +38,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// publishes it explicitly rather than relying on delivery to inject one.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 [Trait("Requires", "PubSubEmulator")]
 public class GcpPullDeliveryAttemptAttributeAsyncTests
 {

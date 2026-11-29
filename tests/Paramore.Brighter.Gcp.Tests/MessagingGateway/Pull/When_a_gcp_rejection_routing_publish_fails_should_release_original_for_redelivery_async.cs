@@ -41,7 +41,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// so this file does not need the sync file's Stopwatch risk assertion on RejectAsync itself.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullConsumerRejectRoutingFailureReleasesOriginalAsyncTests
 {
     private const int WindowSeconds = 10;

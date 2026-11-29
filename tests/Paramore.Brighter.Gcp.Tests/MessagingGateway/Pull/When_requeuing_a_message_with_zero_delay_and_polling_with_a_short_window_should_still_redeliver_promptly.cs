@@ -35,7 +35,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 // test is only meaningful against real Pub/Sub, i.e. in the gcp-ci job or locally with
 // GOOGLE_CLOUD_PROJECT + Application Default Credentials set and PUBSUB_EMULATOR_HOST unset.
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class RequeueZeroDelayShortPollWindowTests : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

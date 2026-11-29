@@ -48,7 +48,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// Covers GCP / Pull and GCP / PullOrdering.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 [Trait("Requires", "PubSubEmulator")]
 public class GcpPullSettleCallFailureAsyncTests
 {

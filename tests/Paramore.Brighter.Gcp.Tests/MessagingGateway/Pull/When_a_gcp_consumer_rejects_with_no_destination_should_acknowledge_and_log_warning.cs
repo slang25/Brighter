@@ -37,7 +37,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// source-generated Warning naming the message id and the rejection reason.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullConsumerRejectNoDestinationWarningTests
 {
     /// <summary>

@@ -34,7 +34,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 
 [Trait("Category", "GcpPubSubPull")]
 [Trait("Category", "GcpPubSubPurge")]
-[Collection("Pull")]
 public class GcpPullPurgeClockSkewTests
 {
     [Theory]

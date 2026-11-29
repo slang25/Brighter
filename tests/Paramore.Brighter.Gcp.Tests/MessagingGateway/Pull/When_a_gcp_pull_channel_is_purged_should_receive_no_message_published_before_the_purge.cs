@@ -32,7 +32,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// #4508: purging a Pull channel clears the messages already published to its subscription.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullPurgeTests
 {
     [Fact]

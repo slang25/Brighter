@@ -39,7 +39,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// later task and is not asserted here). Covers GCP/Pull and GCP/PullOrdering.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullConsumerRejectRoutingTests
 {
     // -------------------------------------------------------------------------

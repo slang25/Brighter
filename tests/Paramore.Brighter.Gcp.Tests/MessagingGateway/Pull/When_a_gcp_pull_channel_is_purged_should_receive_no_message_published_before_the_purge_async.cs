@@ -34,7 +34,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// subscription.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullPurgeAsyncTests
 {
     [Fact]
