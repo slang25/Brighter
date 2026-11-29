@@ -48,7 +48,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// </summary>
 /// <summary>Pull (unordered), Proactor variant.</summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullRedeliveryDeliveryCountProactorTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
@@ -154,7 +153,6 @@ public class GcpPullRedeliveryDeliveryCountProactorTests
 
 /// <summary>PullOrdering, Proactor variant — same clauses as the unordered Pull configuration.</summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
 public class GcpPullOrderingRedeliveryDeliveryCountProactorTests
 {
     private readonly PullOrderingPump _pullOrderingPump = new PullOrderingPump();

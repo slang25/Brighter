@@ -14,7 +14,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.Reactor;
 /// receive is shorter than the delay but long enough to catch an immediate delivery.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
+
 public class WhenSendingADelayedMessageShouldDeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

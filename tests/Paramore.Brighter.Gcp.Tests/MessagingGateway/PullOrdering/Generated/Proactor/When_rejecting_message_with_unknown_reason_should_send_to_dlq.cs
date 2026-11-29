@@ -15,7 +15,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.Proactor;
 /// channel; the absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
+
 public class WhenRejectingMessageWithUnknownReasonShouldSendToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

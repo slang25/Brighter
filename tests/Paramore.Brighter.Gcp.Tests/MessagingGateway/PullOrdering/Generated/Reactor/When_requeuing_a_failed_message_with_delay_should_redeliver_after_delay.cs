@@ -14,7 +14,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.Reactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

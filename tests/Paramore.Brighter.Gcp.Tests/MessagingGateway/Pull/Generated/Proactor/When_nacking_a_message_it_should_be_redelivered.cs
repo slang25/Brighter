@@ -18,7 +18,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.Proactor;
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
+
 public class WhenNackingAMessageItShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

@@ -45,7 +45,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// (R-5, R-28, AC-4, AC-41) — Pull, Reactor variant.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullBudgetExhaustedDlqTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();

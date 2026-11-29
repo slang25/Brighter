@@ -18,7 +18,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.Proactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLogAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

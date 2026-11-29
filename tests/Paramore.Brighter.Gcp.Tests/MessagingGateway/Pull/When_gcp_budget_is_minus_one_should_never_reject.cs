@@ -41,7 +41,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// because the guard lives in the pump (<c>MessagePump.cs:171</c>), not in the GCP consumers.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullBudgetMinusOneNeverRejectsReactorTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();

@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.Proactor;
 
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
+
 public class WhenRejectingMessageShouldIncludeMetadataAsync : IAsyncLifetime
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

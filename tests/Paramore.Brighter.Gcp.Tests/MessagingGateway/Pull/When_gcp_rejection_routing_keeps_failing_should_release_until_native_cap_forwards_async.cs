@@ -47,7 +47,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// 6.30, R-19, R-4, R-9, A-6, AC-43) — Pull (unordered).
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
@@ -225,7 +224,6 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapProactorTests
 
 /// <summary>PullOrdering — async (Proactor) twin, same clauses (task 6.30).</summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
 public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapProactorTests
 {
     private readonly PullOrderingPump _pullOrderingPump = new PullOrderingPump();

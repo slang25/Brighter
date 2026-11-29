@@ -77,7 +77,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// </para>
 /// </remarks>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullRejectionRoutingReleaseUntilNativeCapTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
@@ -269,7 +268,6 @@ public class GcpPullRejectionRoutingReleaseUntilNativeCapTests
 
 /// <summary>PullOrdering — same clauses as the unordered Pull configuration (task 6.30).</summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
 public class GcpPullOrderingRejectionRoutingReleaseUntilNativeCapTests
 {
     private readonly PullOrderingPump _pullOrderingPump = new PullOrderingPump();
