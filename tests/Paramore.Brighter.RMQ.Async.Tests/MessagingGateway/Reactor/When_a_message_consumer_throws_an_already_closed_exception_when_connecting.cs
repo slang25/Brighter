@@ -7,7 +7,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+[Collection("RmqConnectionPool")]
 public class RmqMessageConsumerConnectionClosedTests : IDisposable
 {
     private readonly IAmAMessageProducerSync _sender;

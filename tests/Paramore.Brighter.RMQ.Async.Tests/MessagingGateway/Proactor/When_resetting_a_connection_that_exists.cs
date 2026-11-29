@@ -30,6 +30,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Proactor;
 
 [Trait("Category", "RMQ")]
+[Collection("RmqConnectionPool")]
 public class RMQMessageGatewayConnectionPoolResetConnectionExists
 {
     private readonly RmqMessageGatewayConnectionPool _connectionPool;

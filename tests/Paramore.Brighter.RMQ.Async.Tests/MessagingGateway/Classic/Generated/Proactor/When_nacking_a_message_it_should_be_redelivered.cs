@@ -18,7 +18,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Classic.Proactor;
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("Classic")]
+
 public class WhenNackingAMessageItShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

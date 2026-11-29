@@ -18,7 +18,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Classic.Proactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("Classic")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLogAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

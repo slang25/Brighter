@@ -15,7 +15,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Quorum.Proactor;
 /// channel; the absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("Quorum")]
+
 public class WhenRejectingMessageWithUnknownReasonShouldSendToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

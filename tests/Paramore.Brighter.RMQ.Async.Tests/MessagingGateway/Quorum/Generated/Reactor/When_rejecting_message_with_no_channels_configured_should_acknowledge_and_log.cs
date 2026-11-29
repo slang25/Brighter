@@ -17,7 +17,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Quorum.Reactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("Quorum")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

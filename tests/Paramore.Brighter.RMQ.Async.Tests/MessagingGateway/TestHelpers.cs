@@ -30,7 +30,6 @@ using Paramore.Brighter.MessagingGateway.RMQ.Async;
 using RabbitMQ.Client;
 using Xunit;
 
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway;
 
 /// <summary>
