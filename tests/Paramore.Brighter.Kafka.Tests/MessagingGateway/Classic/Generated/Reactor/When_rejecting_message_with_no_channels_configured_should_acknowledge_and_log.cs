@@ -17,7 +17,7 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Classic.Reactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

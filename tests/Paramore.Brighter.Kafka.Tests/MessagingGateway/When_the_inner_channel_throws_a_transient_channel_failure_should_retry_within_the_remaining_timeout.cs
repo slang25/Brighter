@@ -40,7 +40,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway;
 /// budget lasts, so a genuine outage is still reported as the exception rather than as a bare MT_NONE.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class RetryableChannelTransientFailureTests
 {
     private static readonly TimeSpan s_failureDelay = TimeSpan.FromMilliseconds(250);

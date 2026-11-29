@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Consumer.Reactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenRejectingMessageShouldIncludeMetadata : IDisposable
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

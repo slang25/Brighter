@@ -7,7 +7,6 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Proactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaNotPersistedConfirmationIdTestsAsync : IDisposable, IAsyncDisposable
 {
     private readonly string _topic = Guid.NewGuid().ToString();

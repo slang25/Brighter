@@ -6,7 +6,6 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")] //
 public class KafkaTimeStampRoundTripTests
 {
     //A timestamp deliberately *not* at UTC. If the writer drops the offset the reader cannot recover

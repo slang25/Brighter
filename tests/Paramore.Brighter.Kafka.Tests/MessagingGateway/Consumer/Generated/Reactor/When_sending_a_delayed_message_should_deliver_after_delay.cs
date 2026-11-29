@@ -14,7 +14,7 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Consumer.Reactor;
 /// receive is shorter than the delay but long enough to catch an immediate delivery.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenSendingADelayedMessageShouldDeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

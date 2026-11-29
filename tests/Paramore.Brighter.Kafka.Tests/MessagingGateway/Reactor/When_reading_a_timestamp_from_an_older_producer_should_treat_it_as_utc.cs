@@ -8,7 +8,6 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")] //
 public class KafkaLegacyTimeStampFormatTests
 {
     //The offset-less invariant-culture format written by producers on the old code, and the UTC

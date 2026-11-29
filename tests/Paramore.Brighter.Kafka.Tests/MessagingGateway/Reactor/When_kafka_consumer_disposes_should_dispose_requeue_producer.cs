@@ -36,7 +36,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 /// If no requeue was ever performed, disposal should succeed without error.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaConsumerDisposesRequeueProducerTests : IDisposable
 {
     private readonly ITestOutputHelper _output;

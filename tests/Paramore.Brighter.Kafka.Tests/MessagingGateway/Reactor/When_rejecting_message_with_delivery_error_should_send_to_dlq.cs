@@ -32,7 +32,6 @@ using Xunit.Abstractions;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaMessageConsumerDLQTests : IDisposable
 {
     private readonly ITestOutputHelper _output;
