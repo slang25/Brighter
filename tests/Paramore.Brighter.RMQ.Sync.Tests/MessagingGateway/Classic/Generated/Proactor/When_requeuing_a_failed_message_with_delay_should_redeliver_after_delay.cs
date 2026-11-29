@@ -14,7 +14,7 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Classic.Proactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelayAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

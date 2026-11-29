@@ -13,7 +13,7 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Classic.Reactor;
 /// before-delay receive is shorter than the delay but long enough to catch an immediate redelivery.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+
 public class WhenRequeuingAFailedMessageWithDelayShouldRedeliverAfterDelay : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

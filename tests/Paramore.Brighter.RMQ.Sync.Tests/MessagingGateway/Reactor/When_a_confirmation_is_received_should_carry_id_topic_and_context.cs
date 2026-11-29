@@ -37,7 +37,6 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 // enrichment is asserted there. The nack-branch enrichment is therefore verified indirectly: the
 // failure raise reads the very same entry, so it carries the same id/topic/context.
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqConfirmationCarriesIdTopicAndContextTests : IDisposable
 {
     private readonly RmqMessageProducer _messageProducer;

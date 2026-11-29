@@ -32,7 +32,6 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqInvalidMessageRoutingTests
 {
     public static TheoryData<RejectionReason?, bool, bool, string> RoutingCases

@@ -15,7 +15,7 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Classic.Reactor;
 /// channel; the absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+
 public class WhenRejectingMessageWithUnknownReasonShouldSendToDlq : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
