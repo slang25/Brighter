@@ -3,6 +3,10 @@
   <PropertyGroup>
     <TargetFrameworks>$(BrighterTestTargetFrameworks)</TargetFrameworks>
     <IsPackable>false</IsPackable>
+    <!-- The synchronous tests block thread-pool threads while they wait on RabbitMQ. On a
+         four-core CI runner the pool starts with four threads and grows slowly, which starves
+         the asynchronous tests running beside them and trips their timeouts. -->
+    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
   </PropertyGroup>
 
   <ItemGroup>
