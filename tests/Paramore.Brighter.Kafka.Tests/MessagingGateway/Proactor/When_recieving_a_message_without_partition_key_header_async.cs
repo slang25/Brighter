@@ -13,7 +13,6 @@ using Acks = Confluent.Kafka.Acks;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Proactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]   //Kafka doesn't like multiple consumers of a partition
 public class KafkaMessageProducerMissingHeaderTestsAsync : IAsyncDisposable
 {
     private readonly ITestOutputHelper _output;

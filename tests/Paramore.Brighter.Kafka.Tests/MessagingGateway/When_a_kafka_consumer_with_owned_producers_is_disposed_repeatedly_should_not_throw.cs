@@ -30,7 +30,6 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaConsumerRepeatedDisposalTests
 {
     [Theory]

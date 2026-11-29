@@ -37,7 +37,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 /// constructor is wired through to the producer's Scheduler property.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaConsumerRequeueSchedulerTests : IDisposable
 {
     private readonly ITestOutputHelper _output;

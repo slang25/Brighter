@@ -18,7 +18,7 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.PartitionKey.Proactor;
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenNackingAMessageItShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

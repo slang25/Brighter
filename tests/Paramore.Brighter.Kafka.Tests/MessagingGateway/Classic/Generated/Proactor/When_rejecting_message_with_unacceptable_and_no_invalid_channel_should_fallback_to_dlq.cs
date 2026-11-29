@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Classic.Proactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenRejectingMessageWithUnacceptableAndNoInvalidChannelShouldFallbackToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

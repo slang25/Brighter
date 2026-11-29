@@ -37,7 +37,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 /// so that requeued messages are actually redelivered.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaConsumerRequeueTests : IDisposable
 {
     private readonly ITestOutputHelper _output;

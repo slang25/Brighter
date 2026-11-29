@@ -57,7 +57,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway;
 /// full diagnosis and the throttled-run evidence.
 /// </remarks>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaTopicPropagationRaceTests : IDisposable
 {
     private const int Attempts = 60;

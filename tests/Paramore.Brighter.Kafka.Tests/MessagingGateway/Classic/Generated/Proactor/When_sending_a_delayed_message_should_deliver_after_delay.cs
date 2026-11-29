@@ -15,7 +15,7 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Classic.Proactor;
 /// receive is shorter than the delay but long enough to catch an immediate delivery.
 /// </summary>
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
+
 public class WhenSendingADelayedMessageShouldDeliverAfterDelayAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

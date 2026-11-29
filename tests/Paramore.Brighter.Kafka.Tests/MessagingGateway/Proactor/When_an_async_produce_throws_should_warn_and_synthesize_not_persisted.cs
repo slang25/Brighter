@@ -10,7 +10,6 @@ using Xunit;
 namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Proactor;
 
 [Trait("Category", "Kafka")]
-[Collection("Kafka")]
 public class KafkaProducerOversizedMessageTestsAsync : IDisposable, IAsyncDisposable
 {
     private readonly string _topic = Guid.NewGuid().ToString();

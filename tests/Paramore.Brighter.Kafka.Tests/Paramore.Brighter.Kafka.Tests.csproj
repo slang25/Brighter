@@ -28,6 +28,15 @@
     </ItemGroup>
 
     <ItemGroup>
+      <!-- Most of these tests spend their time waiting on the broker or on a client timeout, not on
+           the CPU, so they run sixteen at a time rather than one per core. Each test names its own
+           topic and consumer group; the few that share the fixed test.topic and test-group names
+           stay in the "Kafka" collection so that they still run one at a time. -->
+      <None Update="xunit.runner.json">
+        <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+    </ItemGroup>
+    <ItemGroup>
       <ProjectReference Include="..\..\src\Paramore.Brighter.ServiceActivator.Extensions.DependencyInjection\Paramore.Brighter.ServiceActivator.Extensions.DependencyInjection.csproj" />
     <ProjectReference Include="..\..\src\Paramore.Brighter.ServiceActivator\Paramore.Brighter.ServiceActivator.csproj" />
       <ProjectReference Include="..\..\src\Paramore.Brighter.MessagingGateway.Kafka\Paramore.Brighter.MessagingGateway.Kafka.csproj" />

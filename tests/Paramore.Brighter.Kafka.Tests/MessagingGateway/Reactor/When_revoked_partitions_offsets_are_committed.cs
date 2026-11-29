@@ -12,7 +12,6 @@ namespace Paramore.Brighter.Kafka.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "Kafka")]
 [Trait("Fragile", "CI")]
-[Collection("Kafka")]   //Kafka doesn't like multiple consumers of a partition
 public class KafkaMessageConsumerCommitOnRevoke : IDisposable
 {
     private readonly ITestOutputHelper _output;
