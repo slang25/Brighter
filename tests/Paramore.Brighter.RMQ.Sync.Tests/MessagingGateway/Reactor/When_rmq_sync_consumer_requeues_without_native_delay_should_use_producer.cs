@@ -37,6 +37,7 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 /// with Task.Delay().Wait(). This also verifies lazy producer creation and disposal.
 /// </summary>
 [Trait("Category", "RMQ")]
+[Collection("RMQ connection pool")]
 public class RmqSyncConsumerDelayTests : IDisposable
 {
     private readonly IAmAMessageProducerSync _sendProducer;
