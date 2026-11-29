@@ -15,7 +15,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.Reactor;
 /// absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
+
 public class WhenRejectingMessageWithUnacceptableReasonShouldSendToInvalidChannel : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

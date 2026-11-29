@@ -5,6 +5,10 @@
     <IsPackable>false</IsPackable>
     <!-- Spanner collections share an emulator database across framework test processes. -->
     <TestTfmsInParallel>false</TestTfmsInParallel>
+    <!-- The synchronous tests block thread-pool threads while they wait on Pub/Sub. On a four-core
+         CI runner the pool starts with four threads and grows slowly, which starves the
+         asynchronous tests running beside them and trips their timeouts. -->
+    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
   </PropertyGroup>
 
   <ItemGroup>

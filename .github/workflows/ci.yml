@@ -969,7 +969,9 @@ jobs:
         env:
           PUBSUB_EMULATOR_HOST: localhost:8085
           GOOGLE_CLOUD_PROJECT: brighter-test
-        run: dotnet test ./tests/Paramore.Brighter.Gcp.Tests/Paramore.Brighter.Gcp.Tests.csproj --filter "(FullyQualifiedName~Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.|FullyQualifiedName~Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.|Category=GcpPubSubPurge)&Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n --blame-hang-timeout 15min --framework net10.0
+        # The pull tests mostly wait on the emulator rather than the CPU, so they run sixteen at a
+        # time rather than one per core.
+        run: dotnet test ./tests/Paramore.Brighter.Gcp.Tests/Paramore.Brighter.Gcp.Tests.csproj --filter "(FullyQualifiedName~Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.|FullyQualifiedName~Paramore.Brighter.Gcp.Tests.MessagingGateway.PullOrdering.|Category=GcpPubSubPurge)&Fragile!=CI" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n --blame-hang-timeout 15min --framework net10.0 -- xUnit.MaxParallelThreads=16
 
   rocketmq-ci:
     runs-on: ubuntu-latest

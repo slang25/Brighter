@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.Reactor;
 
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
+
 public class WhenRejectingMessageShouldIncludeMetadata : IDisposable
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

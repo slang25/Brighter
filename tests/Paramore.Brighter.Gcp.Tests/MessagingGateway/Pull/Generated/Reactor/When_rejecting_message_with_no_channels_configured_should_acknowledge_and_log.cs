@@ -17,7 +17,7 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull.Reactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
