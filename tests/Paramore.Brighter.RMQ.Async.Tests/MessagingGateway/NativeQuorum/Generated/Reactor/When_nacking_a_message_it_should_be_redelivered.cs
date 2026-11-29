@@ -17,7 +17,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.NativeQuorum.Reacto
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenNackingAMessageItShouldBeRedelivered : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
