@@ -674,17 +674,20 @@ jobs:
       # run in neither job. The offline ProviderResourceTrackingTests cover the same providers'
       # tracking without an account, and are what a fork PR is checked against.
       #
+      # The tests mostly wait on floci rather than the CPU, so each suite runs sixteen at a time
+      # rather than one per core.
+      #
       # The V3 and V4 suites run at the same time against the one floci container. Each test names
       # its queues and topics uniquely, which each suite already relies on to run its net9.0 and
       # net10.0 passes side by side.
       - name: AWS Tests
         id: aws-v3-tests
         background: true
-        run: dotnet test ./tests/Paramore.Brighter.AWS.Tests/Paramore.Brighter.AWS.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+        run: dotnet test ./tests/Paramore.Brighter.AWS.Tests/Paramore.Brighter.AWS.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n -- xUnit.MaxParallelThreads=16
       - name: AWS V4 Tests
         id: aws-v4-tests
         background: true
-        run: dotnet test ./tests/Paramore.Brighter.AWS.V4.Tests/Paramore.Brighter.AWS.V4.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n
+        run: dotnet test ./tests/Paramore.Brighter.AWS.V4.Tests/Paramore.Brighter.AWS.V4.Tests.csproj --filter "LiveAWS!=true" --configuration Release --no-build --logger "console;verbosity=normal" --logger GitHubActions --blame -v n -- xUnit.MaxParallelThreads=16
       - wait: [aws-v3-tests, aws-v4-tests]
 
   aws-ci:
