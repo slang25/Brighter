@@ -426,10 +426,12 @@ jobs:
             test "$(id -un)" = rabbitmq
             rabbitmq-diagnostics -q check_running
           '
+      # The tests mostly wait on the broker rather than the CPU, so each suite runs sixteen at a
+      # time rather than one per core.
       - name: Native delay transport tests
         run: |
-          dotnet test tests/Paramore.Brighter.RMQ.Async.Tests/Paramore.Brighter.RMQ.Async.Tests.csproj --filter "Category=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions
-          dotnet test tests/Paramore.Brighter.RMQ.Sync.Tests/Paramore.Brighter.RMQ.Sync.Tests.csproj --filter "Category=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions
+          dotnet test tests/Paramore.Brighter.RMQ.Async.Tests/Paramore.Brighter.RMQ.Async.Tests.csproj --filter "Category=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions -- xUnit.MaxParallelThreads=16
+          dotnet test tests/Paramore.Brighter.RMQ.Sync.Tests/Paramore.Brighter.RMQ.Sync.Tests.csproj --filter "Category=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions -- xUnit.MaxParallelThreads=16
       - name: Broker logs
         if: failure()
         run: docker compose -f docker-compose-rmq-native-delay.yaml logs
