@@ -14,7 +14,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.NativeQuorum.Reactor;
 
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenAMessageConsumerReadsMultipleMessagesShouldReceiveAllMessages : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

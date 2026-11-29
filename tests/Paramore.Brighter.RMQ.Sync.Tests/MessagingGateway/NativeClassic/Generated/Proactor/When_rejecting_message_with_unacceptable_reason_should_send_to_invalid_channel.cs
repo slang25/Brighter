@@ -15,7 +15,7 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.NativeClassic.Proact
 /// absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenRejectingMessageWithUnacceptableReasonShouldSendToInvalidChannelAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

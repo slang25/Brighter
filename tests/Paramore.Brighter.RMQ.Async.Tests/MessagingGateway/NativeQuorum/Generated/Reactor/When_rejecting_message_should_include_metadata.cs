@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.NativeQuorum.Reactor;
 
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenRejectingMessageShouldIncludeMetadata : IDisposable
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

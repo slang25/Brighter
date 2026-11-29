@@ -15,7 +15,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.NativeClassic.Proac
 /// because the call's own duration is the cost of asking the broker, not a delay on the message.
 /// </summary>
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenRequeuingAFailedMessageWithZeroDelayShouldRedeliverImmediatelyAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

@@ -17,7 +17,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.NativeClassic.React
 /// by arrival order.
 /// </summary>
 [Trait("Category", "RMQNativeDelay")]
-[Collection("RMQNativeDelay")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

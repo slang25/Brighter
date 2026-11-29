@@ -31,7 +31,6 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.NativeDelay;
 
 [Trait("Category", "RMQNativeDelay")]
 [Trait("Requires", "RabbitMQDelayedPlugin")]
-[Collection("RMQNativeDelay")]
 public class RmqNativeDelayTests : IDisposable
 {
     private static readonly Uri s_brokerUri = new(
