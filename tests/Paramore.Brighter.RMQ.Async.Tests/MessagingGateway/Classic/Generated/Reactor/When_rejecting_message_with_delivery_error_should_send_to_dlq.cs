@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Classic.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("Classic")]
+
 public class WhenRejectingMessageWithDeliveryErrorShouldSendToDlq : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

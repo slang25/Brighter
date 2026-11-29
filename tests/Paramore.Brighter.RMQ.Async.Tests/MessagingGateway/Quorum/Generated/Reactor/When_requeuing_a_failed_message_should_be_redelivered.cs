@@ -10,7 +10,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Quorum.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("Quorum")]
+
 public class WhenRequeuingAFailedMessageShouldBeRedelivered : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

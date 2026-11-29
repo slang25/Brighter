@@ -34,7 +34,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+[Collection("RmqConnectionPool")]
 public class RmqConcurrentGatewayDisposalTests
 {
     [Fact]

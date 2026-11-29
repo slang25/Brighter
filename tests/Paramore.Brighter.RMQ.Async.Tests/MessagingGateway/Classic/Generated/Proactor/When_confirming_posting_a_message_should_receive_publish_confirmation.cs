@@ -13,7 +13,7 @@ using Paramore.Brighter.Extensions;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Classic.Proactor;
 
 [Trait("Category", "RMQ")]
-[Collection("Classic")]
+
 public class WhenConfirmingPostingAMessageShouldReceivePublishConfirmationAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

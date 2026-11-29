@@ -30,7 +30,6 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqMessageProducerQueueLengthTests : IDisposable
 {
     private readonly IAmAMessageProducerSync _messageProducer;

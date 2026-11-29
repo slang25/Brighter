@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Quorum.Proactor;
 
 [Trait("Category", "RMQ")]
-[Collection("Quorum")]
+
 public class WhenRejectingMessageShouldIncludeMetadataAsync : IAsyncLifetime
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

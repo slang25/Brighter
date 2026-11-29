@@ -35,7 +35,6 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Reactor;
 /// (bugfix 0049, #4519).
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqChannelFactorySyncChannelValidateTests
 {
     [Fact]
