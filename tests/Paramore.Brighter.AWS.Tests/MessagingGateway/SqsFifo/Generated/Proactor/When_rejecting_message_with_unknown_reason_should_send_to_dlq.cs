@@ -15,7 +15,7 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsFifo.Proactor;
 /// channel; the absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsFifo")]
+
 public class WhenRejectingMessageWithUnknownReasonShouldSendToDlqAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

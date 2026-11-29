@@ -17,7 +17,7 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsFifo.Reactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsFifo")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

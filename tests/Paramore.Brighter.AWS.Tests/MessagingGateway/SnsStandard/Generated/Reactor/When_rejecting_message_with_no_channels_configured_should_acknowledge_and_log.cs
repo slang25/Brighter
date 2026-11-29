@@ -17,7 +17,7 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandard.Reactor;
 /// by arrival order.
 /// </summary>
 [Trait("Category", "Sns")]
-[Collection("SnsStandard")]
+
 public class WhenRejectingMessageWithNoChannelsConfiguredShouldAcknowledgeAndLog : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
