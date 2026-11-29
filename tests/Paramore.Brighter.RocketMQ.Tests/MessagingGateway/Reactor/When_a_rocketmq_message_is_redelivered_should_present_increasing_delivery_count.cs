@@ -64,7 +64,6 @@ namespace Paramore.Brighter.RocketMQ.Tests.MessagingGateway.Reactor;
 /// </para>
 /// </remarks>
 [Trait("Category", "RocketMQ")]
-[Collection("RocketMQMessagingGateway")]
 public class RocketMqRedeliveryDeliveryCountReactorTests
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();
