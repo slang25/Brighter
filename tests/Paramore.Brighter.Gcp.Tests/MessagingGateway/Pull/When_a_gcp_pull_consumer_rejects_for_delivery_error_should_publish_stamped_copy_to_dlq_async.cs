@@ -41,7 +41,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// defensive path (ADR 0078 "Missing receipt handle (both consumers)").
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullConsumerRejectDlqRoutingAsyncTests
 {
     // -------------------------------------------------------------------------

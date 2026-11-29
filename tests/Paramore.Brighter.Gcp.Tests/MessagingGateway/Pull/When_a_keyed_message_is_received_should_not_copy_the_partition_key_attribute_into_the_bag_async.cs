@@ -36,7 +36,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// copy would re-publish it as if it were application data.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPartitionKeyAttributeNotInBagAsyncTests
 {
     [Fact]

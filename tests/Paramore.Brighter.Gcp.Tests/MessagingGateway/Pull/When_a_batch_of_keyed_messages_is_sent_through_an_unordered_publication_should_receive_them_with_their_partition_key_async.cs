@@ -41,7 +41,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// enable message ordering, and they must arrive with their partition key.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpKeyedBatchOnUnorderedPublicationAsyncTests
 {
     [Fact]

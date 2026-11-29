@@ -40,7 +40,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// "Divergence from SQS").
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullConsumerRejectRoutingFailureReleasesOriginalTests
 {
     private const int WindowSeconds = 10;

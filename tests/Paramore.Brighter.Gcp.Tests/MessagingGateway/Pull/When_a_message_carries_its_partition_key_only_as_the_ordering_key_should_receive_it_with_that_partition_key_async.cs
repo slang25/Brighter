@@ -38,7 +38,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// key. A consumer must still read the partition key from it.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPartitionKeyFromOrderingKeyAsyncTests
 {
     [Fact]

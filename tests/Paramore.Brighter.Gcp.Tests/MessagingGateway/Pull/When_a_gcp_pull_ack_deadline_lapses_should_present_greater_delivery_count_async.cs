@@ -41,7 +41,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// </summary>
 /// <summary>Pull (unordered), async (Proactor) path.</summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullAckDeadlineLapseDeliveryCountAsyncTests
 {
     private const int AckDeadlineSeconds = 10;
@@ -135,7 +134,6 @@ public class GcpPullAckDeadlineLapseDeliveryCountAsyncTests
 
 /// <summary>PullOrdering, async (Proactor) path — same clauses as the unordered Pull configuration.</summary>
 [Trait("Category", "GcpPubSubPullOrdering")]
-[Collection("PullOrdering")]
 public class GcpPullOrderingAckDeadlineLapseDeliveryCountAsyncTests
 {
     private const int AckDeadlineSeconds = 10;

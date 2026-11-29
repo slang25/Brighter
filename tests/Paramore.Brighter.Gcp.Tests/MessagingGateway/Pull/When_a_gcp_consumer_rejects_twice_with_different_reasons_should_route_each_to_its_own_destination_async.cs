@@ -37,7 +37,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// second rejection chooses the other one.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpConsumerRejectsTwiceRoutingAsyncTests
 {
     [Fact]

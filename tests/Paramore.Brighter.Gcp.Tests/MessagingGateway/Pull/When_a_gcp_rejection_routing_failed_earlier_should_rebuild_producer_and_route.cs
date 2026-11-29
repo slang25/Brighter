@@ -39,7 +39,6 @@ namespace Paramore.Brighter.Gcp.Tests.MessagingGateway.Pull;
 /// rebuild the producer and route successfully.
 /// </summary>
 [Trait("Category", "GcpPubSubPull")]
-[Collection("Pull")]
 public class GcpPullOrderingConsumerRejectRebuildsProducerAfterFailedRoutingTests
 {
     private const int WindowSeconds = 10;
