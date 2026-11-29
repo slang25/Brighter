@@ -47,7 +47,6 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.Sqs.Standard.Proactor;
 /// the AC-5 characterisation needs.
 /// </remarks>
 [Trait("Category", "AWS")]
-[Collection("SqsStandard")]
 public class SqsBudgetMinusOneNeverRejectsProactorTests : IDisposable, IAsyncDisposable
 {
     private readonly ConformanceDeferredPump _deferredPump = new ConformanceDeferredPump();

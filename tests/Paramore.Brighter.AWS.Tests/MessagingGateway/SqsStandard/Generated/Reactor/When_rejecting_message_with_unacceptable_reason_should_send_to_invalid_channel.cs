@@ -15,7 +15,7 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsStandard.Reactor;
 /// absence is checked with one bounded receive, since a poll could only wait out its ceiling.
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsStandard")]
+
 public class WhenRejectingMessageWithUnacceptableReasonShouldSendToInvalidChannel : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

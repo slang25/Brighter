@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandard.Proactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsStandard")]
+
 public class WhenRejectingMessageShouldIncludeMetadataAsync : IAsyncLifetime
 {
     private const string REJECTION_DESCRIPTION = "Test rejection with metadata";

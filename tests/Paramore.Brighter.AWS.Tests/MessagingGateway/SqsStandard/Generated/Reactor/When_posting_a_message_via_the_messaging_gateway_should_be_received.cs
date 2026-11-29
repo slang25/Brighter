@@ -10,7 +10,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsStandard.Reactor;
 
 [Trait("Category", "Sqs")]
-[Collection("SqsStandard")]
+
 public class WhenPostingAMessageViaTheMessagingGatewayShouldBeReceived : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

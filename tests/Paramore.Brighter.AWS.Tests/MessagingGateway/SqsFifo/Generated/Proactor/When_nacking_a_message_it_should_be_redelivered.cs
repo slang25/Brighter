@@ -18,7 +18,7 @@ namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SqsFifo.Proactor;
 /// second time (ADR 0066, Conventions the canonical templates follow).
 /// </summary>
 [Trait("Category", "Sqs")]
-[Collection("SqsFifo")]
+
 public class WhenNackingAMessageItShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

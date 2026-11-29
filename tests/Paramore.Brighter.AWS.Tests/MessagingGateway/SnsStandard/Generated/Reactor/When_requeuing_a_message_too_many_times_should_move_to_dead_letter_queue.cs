@@ -12,7 +12,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandard.Reactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsStandard")]
+
 public class WhenRequeuingAMessageTooManyTimesShouldMoveToDeadLetterQueue : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;

@@ -10,7 +10,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandard.Proactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsStandard")]
+
 public class WhenRequeuingAFailedMessageShouldBeRedeliveredAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

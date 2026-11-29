@@ -11,7 +11,7 @@ using Xunit;
 namespace Paramore.Brighter.AWS.Tests.MessagingGateway.SnsStandard.Reactor;
 
 [Trait("Category", "Sns")]
-[Collection("SnsStandard")]
+
 public class WhenRejectingMessageWithDeliveryErrorShouldSendToDlq : IDisposable
 {
     private readonly IAmAMessageGatewayReactorProvider _messageGatewayProvider;
