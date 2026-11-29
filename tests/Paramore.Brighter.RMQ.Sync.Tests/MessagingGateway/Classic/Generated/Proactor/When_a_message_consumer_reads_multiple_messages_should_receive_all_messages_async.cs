@@ -14,7 +14,7 @@ using Paramore.Brighter.Extensions;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Classic.Proactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+
 public class WhenAMessageConsumerReadsMultipleMessagesShouldReceiveAllMessagesAsync : IAsyncLifetime
 {
     private readonly IAmAMessageGatewayProactorProvider _messageGatewayProvider;

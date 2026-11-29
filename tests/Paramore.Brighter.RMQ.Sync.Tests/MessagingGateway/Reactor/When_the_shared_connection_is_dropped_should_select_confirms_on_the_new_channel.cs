@@ -7,7 +7,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+[Collection("RMQ connection pool")]
 public class RmqSharedConnectionDroppedConfirmTests : IDisposable
 {
     private readonly RoutingKey _routingKey = new(Guid.NewGuid().ToString());

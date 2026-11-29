@@ -42,7 +42,7 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
+[Collection("RMQ connection pool")]
 public class RmqPurgeBufferedMessagesTests
 {
     [Theory]

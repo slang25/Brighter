@@ -32,7 +32,6 @@ using Xunit;
 namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqInvalidMessageForwardingFailureTests
 {
     [Fact]

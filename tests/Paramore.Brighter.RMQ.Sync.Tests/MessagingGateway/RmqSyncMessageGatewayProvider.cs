@@ -42,6 +42,14 @@ public class RmqSyncMessageGatewayProvider
     private static readonly Uri s_amqpUri = new("amqp://guest:guest@localhost:5672/%2f");
     private readonly RmqMessagingGatewayConnection _connection;
 
+    // A producer that fails to validate its exchange resets the pooled connection it used, which
+    // closes it under every other gateway in this process. The pool keys a connection by host, so
+    // the validate-mode producer connects through the other name for the same broker and its reset
+    // stays off the connection the tests running beside it share.
+    private static AmqpUriSpecification SeparatelyPooled(AmqpUriSpecification uri) =>
+        new(new UriBuilder(uri.Uri) { Host = uri.Uri.Host == "localhost" ? "127.0.0.1" : "localhost" }.Uri,
+            uri.ConnectionRetryCount, uri.RetryWaitInMilliseconds, uri.CircuitBreakTimeInMilliseconds);
+
     // Default configurations exercise scheduler delegation. Native variants use the plugin
     // broker and never install a scheduler.
     private ConformanceHarnessMessageScheduler? _scheduler;
@@ -121,7 +129,7 @@ public class RmqSyncMessageGatewayProvider
         {
             connection = new RmqMessagingGatewayConnection
             {
-                AmpqUri = _connection.AmpqUri,
+                AmpqUri = SeparatelyPooled(_connection.AmpqUri),
                 Exchange = new Exchange(Guid.NewGuid().ToString()),
             };
         }
@@ -320,7 +328,7 @@ public class RmqSyncMessageGatewayProvider
         {
             connection = new RmqMessagingGatewayConnection
             {
-                AmpqUri = _connection.AmpqUri,
+                AmpqUri = SeparatelyPooled(_connection.AmpqUri),
                 Exchange = new Exchange(Guid.NewGuid().ToString()),
             };
         }

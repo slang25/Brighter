@@ -35,7 +35,6 @@ namespace Paramore.Brighter.RMQ.Sync.Tests.MessagingGateway.Reactor;
 /// (bugfix 0049, #4519).
 /// </summary>
 [Trait("Category", "RMQ")]
-[Collection("RMQ")]
 public class RmqSyncChannelFactoryProvisioningTests : IDisposable
 {
     private readonly RmqMessagingGatewayConnection _rmqConnection;
