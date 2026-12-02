@@ -69,7 +69,7 @@
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.InMemory" Version="1.0.0" />
     <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />
-    <PackageVersion Include="InMemoryAws" Version="2.0.0" />
+    <PackageVersion Include="InMemoryAws" Version="2.0.1" />
     <PackageVersion Include="JustSaying" Version="8.1.1" />
     <PackageVersion Include="JustSaying.Extensions.DependencyInjection.Microsoft" Version="8.1.1" />
     <PackageVersion Include="MassTransit" Version="9.2.3" />
