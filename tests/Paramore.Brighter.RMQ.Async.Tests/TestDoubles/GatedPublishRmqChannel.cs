@@ -34,21 +34,22 @@ using RabbitMQ.Client;
 
 namespace Paramore.Brighter.RMQ.Async.Tests.TestDoubles;
 
-// Forward everything to the real channel, but hold each caller of GetNextPublishSequenceNumberAsync
-// after it has read its tag until a second caller has read one too (or the gate times out). Two
-// concurrent sends are then both holding a tag before either of them publishes.
-public class GatedTagReadRmqChannel : DispatchProxy
+// Forward everything to the real channel, but hold each publish until a second send is publishing too
+// (or the gate times out). A send reads its delivery tag and records it as pending before it publishes,
+// so two concurrent sends have both read, and both recorded, the same tag before either reaches the
+// broker, however late the thread pool runs either of them.
+public class GatedPublishRmqChannel : DispatchProxy
 {
     private static readonly TimeSpan s_gateTimeout = TimeSpan.FromSeconds(2);
 
     private IChannel _channel = null!;
-    private readonly TaskCompletionSource _bothHaveReadATag = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private int _tagReads;
+    private readonly TaskCompletionSource _bothArePublishing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _publishes;
 
-    public static GatedTagReadRmqChannel Wrap(IChannel channel)
+    public static GatedPublishRmqChannel Wrap(IChannel channel)
     {
-        var proxy = Create<IChannel, GatedTagReadRmqChannel>();
-        var gated = (GatedTagReadRmqChannel)proxy;
+        var proxy = Create<IChannel, GatedPublishRmqChannel>();
+        var gated = (GatedPublishRmqChannel)proxy;
         gated._channel = channel;
         return gated;
     }
@@ -56,28 +57,29 @@ public class GatedTagReadRmqChannel : DispatchProxy
     protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
     {
         var method = targetMethod!;
+        return method.Name == nameof(IChannel.BasicPublishAsync)
+            ? PublishOnceBothArePublishing(method, args)
+            : Forward(method, args);
+    }
 
+    private async ValueTask PublishOnceBothArePublishing(MethodInfo publish, object?[]? args)
+    {
+        if (Interlocked.Increment(ref _publishes) >= 2) _bothArePublishing.TrySetResult();
+        await Task.WhenAny(_bothArePublishing.Task, Task.Delay(s_gateTimeout));
+
+        await (ValueTask)Forward(publish, args)!;
+    }
+
+    private object? Forward(MethodInfo method, object?[]? args)
+    {
         try
         {
-            var result = method.Invoke(_channel, args);
-            return method.Name == nameof(IChannel.GetNextPublishSequenceNumberAsync)
-                ? HoldUntilBothHaveReadATag((ValueTask<ulong>)result!)
-                : result;
+            return method.Invoke(_channel, args);
         }
         catch (TargetInvocationException error) when (error.InnerException != null)
         {
             ExceptionDispatchInfo.Capture(error.InnerException).Throw();
             throw;
         }
-    }
-
-    private async ValueTask<ulong> HoldUntilBothHaveReadATag(ValueTask<ulong> read)
-    {
-        var tag = await read;
-
-        if (Interlocked.Increment(ref _tagReads) >= 2) _bothHaveReadATag.TrySetResult();
-        await Task.WhenAny(_bothHaveReadATag.Task, Task.Delay(s_gateTimeout));
-
-        return tag;
     }
 }

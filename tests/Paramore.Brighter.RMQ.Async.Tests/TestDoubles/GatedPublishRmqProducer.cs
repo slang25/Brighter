@@ -32,14 +32,14 @@ using RabbitMQ.Client;
 
 namespace Paramore.Brighter.RMQ.Async.Tests.TestDoubles;
 
-public class GatedTagReadRmqProducer(RmqMessagingGatewayConnection connection)
+public class GatedPublishRmqProducer(RmqMessagingGatewayConnection connection)
     : RmqMessageProducer(connection)
 {
     protected override async Task ConnectToBrokerAsync(OnMissingChannel makeExchange, CancellationToken cancellationToken = default)
     {
         await base.ConnectToBrokerAsync(makeExchange, cancellationToken);
-        if (Channel is GatedTagReadRmqChannel) return;
+        if (Channel is GatedPublishRmqChannel) return;
 
-        Channel = (IChannel)(object)GatedTagReadRmqChannel.Wrap(Channel!);
+        Channel = (IChannel)(object)GatedPublishRmqChannel.Wrap(Channel!);
     }
 }

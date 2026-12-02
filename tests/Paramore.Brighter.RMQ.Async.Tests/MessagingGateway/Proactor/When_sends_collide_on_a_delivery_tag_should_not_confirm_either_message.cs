@@ -36,7 +36,7 @@ namespace Paramore.Brighter.RMQ.Async.Tests.MessagingGateway.Proactor;
 public class RmqCollidingDeliveryTagAsyncTests : IAsyncDisposable
 {
     private readonly RoutingKey _routingKey = new(Guid.NewGuid().ToString());
-    private readonly GatedTagReadRmqProducer _messageProducer;
+    private readonly GatedPublishRmqProducer _messageProducer;
     private readonly ConcurrentQueue<PublishConfirmationResult> _confirmed = new();
 
     public RmqCollidingDeliveryTagAsyncTests()
@@ -47,7 +47,7 @@ public class RmqCollidingDeliveryTagAsyncTests : IAsyncDisposable
             Exchange = new Exchange("paramore.brighter.exchange")
         };
 
-        _messageProducer = new GatedTagReadRmqProducer(rmqConnection);
+        _messageProducer = new GatedPublishRmqProducer(rmqConnection);
         _messageProducer.OnMessagePublished += result => _confirmed.Enqueue(result);
 
         //we need a queue to avoid a discard
@@ -64,7 +64,7 @@ public class RmqCollidingDeliveryTagAsyncTests : IAsyncDisposable
         var first = NewMessage();
         var second = NewMessage();
 
-        //Act — both sends read the same delivery tag before either of them publishes
+        //Act — both sends read and record the same delivery tag before either of them publishes
         await Task.WhenAll(_messageProducer.SendAsync(first), _messageProducer.SendAsync(second));
 
         //Assert — a tag that two messages claim cannot say which was acked, so neither is confirmed
