@@ -1,0 +1,30 @@
+name: NuGet Cache Cleanup
+
+# CI's NuGet cache only grows: when Directory.Packages.props changes, the new cache starts from the
+# old one, so it keeps every package version the old one held. Deleting it makes the next CI run
+# save a cache of only the packages in use.
+
+on:
+  schedule:
+    # 03:00 UTC on the first of each month
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Every cache with the prefix, on any branch: a cache left behind would seed the next one.
+      - name: Delete NuGet caches
+        run: |
+          ids=$(gh cache list --key Linux-nuget- --limit 1000 --json id --jq '.[].id')
+          for id in $ids; do
+            gh cache delete "$id"
+          done
