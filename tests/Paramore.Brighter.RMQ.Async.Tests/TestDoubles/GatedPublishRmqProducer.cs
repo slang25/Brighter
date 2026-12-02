@@ -35,11 +35,19 @@ namespace Paramore.Brighter.RMQ.Async.Tests.TestDoubles;
 public class GatedPublishRmqProducer(RmqMessagingGatewayConnection connection)
     : RmqMessageProducer(connection)
 {
+    private readonly object _wrapLock = new();
+
     protected override async Task ConnectToBrokerAsync(OnMissingChannel makeExchange, CancellationToken cancellationToken = default)
     {
         await base.ConnectToBrokerAsync(makeExchange, cancellationToken);
-        if (Channel is GatedPublishRmqChannel) return;
 
-        Channel = (IChannel)(object)GatedPublishRmqChannel.Wrap(Channel!);
+        // Concurrent sends must share one gate: a second wrapper is a new channel to the producer, which
+        // drops the confirmations pending on the first.
+        lock (_wrapLock)
+        {
+            if (Channel is GatedPublishRmqChannel) return;
+
+            Channel = (IChannel)(object)GatedPublishRmqChannel.Wrap(Channel!);
+        }
     }
 }
