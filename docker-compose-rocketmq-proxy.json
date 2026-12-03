@@ -1,0 +1,4 @@
+{
+  "rocketMQClusterName": "DefaultCluster",
+  "grpcClientConsumerMinLongPollingTimeoutMillis": 1000
+}

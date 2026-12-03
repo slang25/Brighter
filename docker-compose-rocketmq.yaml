@@ -66,6 +66,11 @@ services:
     environment:
       - NAMESRV_ADDR=nameserver:9876
       - JAVA_OPT_EXT=-Xms1g -Xmx1g -Xmn256m -XX:MaxDirectMemorySize=512m -XX:MaxMetaspaceSize=256m
+    # By default the proxy holds a receive that finds no message for at least 5 s, however short the
+    # consumer's await duration. The tests poll for 2 s to see that a message delayed by 5 s has not
+    # arrived yet, and to retry quickly after a requeue, so the minimum is lowered to 1 s.
+    volumes:
+      - ./docker-compose-rocketmq-proxy.json:/home/rocketmq/rocketmq-5.5.0/conf/rmq-proxy.json:ro
     command: sh mqproxy
     healthcheck:
       test: [ "CMD", "bash", "-c", "echo > /dev/tcp/localhost/8081" ]
