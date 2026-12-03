@@ -401,7 +401,7 @@ jobs:
       # The tests mostly wait on the broker rather than the CPU, so they run sixteen at a time
       # rather than one per core.
       - name: RMQ Sync Transport Tests
-        run: dotnet test ./tests/Paramore.Brighter.RMQ.Sync.Tests/Paramore.Brighter.RMQ.Sync.Tests.csproj --filter "Fragile!=CI&Requires!=Docker-mTLS&Category!=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n -- xUnit.MaxParallelThreads=16
+        run: dotnet test ./tests/Paramore.Brighter.RMQ.Sync.Tests/Paramore.Brighter.RMQ.Sync.Tests.csproj --filter "Fragile!=CI&Requires!=Docker-mTLS&Category!=RMQNativeDelay" --configuration Release --logger "console;verbosity=normal" --logger GitHubActions --blame -v n -- xUnit.MaxParallelThreads=8
 
   rabbitmq-native-delay-ci:
     runs-on: ubuntu-latest
