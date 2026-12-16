@@ -5,11 +5,11 @@ name: Mutation tests
 #
 # - A pull request mutates only the lines it changes (--since), so it costs a build, the coverage
 #   pass and a few mutants, and reports survivors on the lines the reviewer is looking at.
-# - A push to master mutates the whole core with --reuse: a mutant whose own member and covering
-#   tests are unchanged takes its verdict from the run history instead of running again (about
-#   15 minutes instead of 28). Reuse can't see a change outside the mutant's member, so...
-# - ...the weekly schedule, and a manual run, mutate the whole core without --reuse, observing every
-#   verdict afresh and writing it back for the pushes after it.
+# - Every night, Monday to Saturday, the whole core is mutated with --reuse: a mutant whose own
+#   member and covering tests are unchanged takes its verdict from the run history instead of
+#   running again. Reuse can't see a change outside the mutant's member, so...
+# - ...on Sunday night, and on a manual run, the whole core is mutated without --reuse, observing
+#   every verdict afresh and writing it back for the nights after it.
 # The run history is saved under master's cache scope, which every pull request can restore.
 #
 # Results land in three places: the job summary (score and survivors), an artifact of the run
@@ -26,16 +26,9 @@ on:
       - 'tests/Paramore.Brighter.Core.Tests/**'
       - '.mutato/**'
       - '.github/workflows/mutation.yml'
-  push:
-    branches: [ master ]
-    paths:
-      - 'src/Paramore.Brighter/**'
-      - 'src/Paramore.Brighter.ServiceActivator/**'
-      - 'tests/Paramore.Brighter.Core.Tests/**'
-      - '.mutato/**'
-      - '.github/workflows/mutation.yml'
   schedule:
-    - cron: '0 3 * * 1' # Mondays, 03:00 UTC
+    - cron: '30 2 * * 1-6' # nightly, reusing steady verdicts
+    - cron: '30 2 * * 0' # Sunday night, every verdict observed
   workflow_dispatch:
 
 permissions:
@@ -56,7 +49,7 @@ env:
 jobs:
   mutato:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # a full run without --reuse takes about 28 minutes
+    timeout-minutes: 60 # a full run without --reuse takes about 18 minutes
     steps:
       - uses: actions/checkout@v7
         with:
@@ -108,19 +101,22 @@ jobs:
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
             core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
 
+      # -w 6: the suite's tests mostly wait (the coverage pass keeps a fraction of one core busy), so
+      # six workers on the runner's four cores cut a full run from about 28 minutes to 18 with the
+      # same verdicts. At eight, timing-sensitive tests start failing under contention.
       - name: Mutation test (changed lines)
         if: github.event_name == 'pull_request'
-        run: dotnet tool run mutato --since origin/${{ github.base_ref }} --plain
+        run: dotnet tool run mutato --since origin/${{ github.base_ref }} --plain -w 6
         env:
           GITHUB_TOKEN: ${{ github.token }} # the reports on the pull request's Artifacts tab
 
       - name: Mutation test (whole core, reusing steady verdicts)
-        if: github.event_name == 'push'
-        run: dotnet tool run mutato --reuse --plain
+        if: github.event_name == 'schedule' && github.event.schedule == '30 2 * * 1-6'
+        run: dotnet tool run mutato --reuse --plain -w 6
 
       - name: Mutation test (whole core, every verdict observed)
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: dotnet tool run mutato --plain
+        if: (github.event_name == 'schedule' && github.event.schedule == '30 2 * * 0') || github.event_name == 'workflow_dispatch'
+        run: dotnet tool run mutato --plain -w 6
 
       # always(): a run that fails or is cancelled still keeps what it learned.
       - name: Save mutato history
