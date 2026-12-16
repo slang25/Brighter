@@ -19,7 +19,7 @@ name: Mutation tests
 
 on:
   pull_request:
-    branches: [ master ]
+    branches: [ master, add-mutato-mutation-testing ] # TEMPORARY: fork measurement only
     paths:
       - 'src/Paramore.Brighter/**'
       - 'src/Paramore.Brighter.ServiceActivator/**'
@@ -27,7 +27,7 @@ on:
       - '.mutato/**'
       - '.github/workflows/mutation.yml'
   push:
-    branches: [ master ]
+    branches: [ master, add-mutato-mutation-testing ] # TEMPORARY: fork measurement only
     paths:
       - 'src/Paramore.Brighter/**'
       - 'src/Paramore.Brighter.ServiceActivator/**'
