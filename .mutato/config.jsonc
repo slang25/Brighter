@@ -32,6 +32,12 @@
     "**/RelationalDbTransactionProvider.cs"
   ],
 
+  // Brighter logs through source-generated [LoggerMessage] methods on a nested Log class. Removing
+  // or changing one of those calls is rarely behaviour a test should pin, and those mutants were
+  // nearly a fifth of the survivors. The tests that assert a log line still run; only the call's
+  // own mutants are left out.
+  "ignore-methods": ["Log.*"],
+
   // The HTML report is written by default; the JSON is the Stryker schema, for any Stryker
   // viewer or dashboard.
   "json-report": ".mutato/reports/mutation-report.json"
