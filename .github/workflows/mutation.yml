@@ -1,15 +1,13 @@
 name: Mutation tests
 # Mutation tests the core (Paramore.Brighter and Paramore.Brighter.ServiceActivator) against
 # Paramore.Brighter.Core.Tests with mutato (https://mutato.dev). What is mutated, and how, lives in
-# .mutato/config.json; this workflow only decides when, and over how much of the code.
+# .mutato/config.jsonc; this workflow only decides when, and over how much of the code.
 #
 # - A pull request mutates only the lines it changes (--since), so it costs a build, the coverage
 #   pass and a few mutants, and reports survivors on the lines the reviewer is looking at.
-# - Every night, Monday to Saturday, the whole core is mutated with --reuse: a mutant whose own
-#   member and covering tests are unchanged takes its verdict from the run history instead of
-#   running again. Reuse can't see a change outside the mutant's member, so...
-# - ...on Sunday night, and on a manual run, the whole core is mutated without --reuse, observing
-#   every verdict afresh and writing it back for the nights after it.
+# - Every night, and on a manual run, the whole core is mutated and every verdict is observed
+#   afresh. The run history it saves doesn't stand in for any verdict; it only orders the tests,
+#   so the test that killed a mutant last time runs first, and saves re-reading the unmutated pass.
 # The run history is saved under master's cache scope, which every pull request can restore.
 #
 # Results land in three places: the job summary (score and survivors), an artifact of the run
@@ -27,8 +25,7 @@ on:
       - '.mutato/**'
       - '.github/workflows/mutation.yml'
   schedule:
-    - cron: '30 2 * * 1-6' # nightly, reusing steady verdicts
-    - cron: '30 2 * * 0' # Sunday night, every verdict observed
+    - cron: '30 2 * * *' # nightly, 02:30 UTC
   workflow_dispatch:
 
 permissions:
@@ -49,7 +46,7 @@ env:
 jobs:
   mutato:
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # a full run without --reuse takes about 18 minutes
+    timeout-minutes: 60 # a full run takes 18-23 minutes
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,12 +107,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }} # the reports on the pull request's Artifacts tab
 
-      - name: Mutation test (whole core, reusing steady verdicts)
-        if: github.event_name == 'schedule' && github.event.schedule == '30 2 * * 1-6'
-        run: dotnet tool run mutato --reuse --plain -w 6
-
-      - name: Mutation test (whole core, every verdict observed)
-        if: (github.event_name == 'schedule' && github.event.schedule == '30 2 * * 0') || github.event_name == 'workflow_dispatch'
+      - name: Mutation test (whole core)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: dotnet tool run mutato --plain -w 6
 
       # always(): a run that fails or is cancelled still keeps what it learned.
