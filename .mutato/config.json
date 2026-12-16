@@ -32,16 +32,6 @@
     "**/RelationalDbTransactionProvider.cs"
   ],
 
-  // These tests count calls in static fields of their test doubles that nothing resets, so they
-  // fail on any second run in the same process. In a warm worker that would read as a kill for
-  // whatever mutant happened to run them next. Fix the doubles, then drop this.
-  "exclude-test-classes": [
-    "Paramore.Brighter.Core.Tests.OnceOnly.OnceOnlyAttributeWithWarnExceptionTests",
-    "Paramore.Brighter.Core.Tests.OnceOnly.OnceOnlyAttributeWithWarnExceptionAsyncTests",
-    "Paramore.Brighter.Core.Tests.MessageSerialisation.MessageWrapCleanupTests",
-    "Paramore.Brighter.Core.Tests.MessageSerialisation.AsyncMessageWrapCleanupTests"
-  ],
-
   // The HTML report is written by default; the JSON is the Stryker schema, for any Stryker
   // viewer or dashboard.
   "json-report": ".mutato/reports/mutation-report.json"
