@@ -1,0 +1,48 @@
+{
+  "$schema": "https://mutato.dev/schema/v1/config.json",
+
+  // The core: the command processor, the pipeline, the outbox/inbox abstractions and the
+  // message pump. Transports, stores and DI extensions are left out: their suites need
+  // infrastructure (brokers, databases) that a mutation run can't stand up.
+  "projects": [
+    "src/Paramore.Brighter/Paramore.Brighter.csproj",
+    "src/Paramore.Brighter.ServiceActivator/Paramore.Brighter.ServiceActivator.csproj"
+  ],
+  "test-projects": [
+    "tests/Paramore.Brighter.Core.Tests/Paramore.Brighter.Core.Tests.csproj"
+  ],
+
+  // CI tests the Release build, so mutate what ships: #if DEBUG code is left out of the score.
+  "configuration": "Release",
+
+  // The core suite's coverage pass takes over 60s, so mutato would skip its second unmutated
+  // pass by default. Brighter keeps static state (registries, caches, lazies), so pay the extra
+  // suite run to find mutants that only execute on first touch and score them in cold runs,
+  // rather than reporting them as false survivors.
+  "recheck": true,
+
+  // The relational outbox and inbox base classes are exercised only by the database suites
+  // (MSSQL, MySQL, Postgres, Sqlite), which need a live database. No core test reaches them, so
+  // their mutants would only ever be no-cover and drag the score.
+  "exclude-files": [
+    "**/RelationDatabaseOutbox.cs",
+    "**/RelationalDatabaseInbox.cs",
+    "**/RelationalDatabaseConfiguration.cs",
+    "**/RelationalDbConnectionProvider.cs",
+    "**/RelationalDbTransactionProvider.cs"
+  ],
+
+  // These tests count calls in static fields of their test doubles that nothing resets, so they
+  // fail on any second run in the same process. In a warm worker that would read as a kill for
+  // whatever mutant happened to run them next. Fix the doubles, then drop this.
+  "exclude-test-classes": [
+    "Paramore.Brighter.Core.Tests.OnceOnly.OnceOnlyAttributeWithWarnExceptionTests",
+    "Paramore.Brighter.Core.Tests.OnceOnly.OnceOnlyAttributeWithWarnExceptionAsyncTests",
+    "Paramore.Brighter.Core.Tests.MessageSerialisation.MessageWrapCleanupTests",
+    "Paramore.Brighter.Core.Tests.MessageSerialisation.AsyncMessageWrapCleanupTests"
+  ],
+
+  // The HTML report is written by default; the JSON is the Stryker schema, for any Stryker
+  // viewer or dashboard.
+  "json-report": ".mutato/reports/mutation-report.json"
+}
