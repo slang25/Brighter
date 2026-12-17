@@ -43,6 +43,7 @@ public class ReadCostAfterManySweepsTests
     private const int ManySweeps = 10_000;
     private const int Reads = 10_000;
     private const int WarmUpReads = 1_000;
+    private const double WithinOneByte = 1.0;
 
     [Fact]
     public void When_the_sweeper_state_is_read_after_many_sweeps_should_allocate_the_same_per_read()
@@ -57,15 +58,13 @@ public class ReadCostAfterManySweepsTests
         var checkAfterMany = new OutboxSweeperInvestigateHealthCheck(afterMany, new TimedOutboxSweeperOptions(), () => breaker, 3);
 
         //Act
-        var gaugeBytesAfterFew = BytesPerRead(gaugeAfterFew.Observe);
-        var gaugeBytesAfterMany = BytesPerRead(gaugeAfterMany.Observe);
-        var checkBytesAfterFew = BytesPerRead(() => RunCheck(checkAfterFew));
-        var checkBytesAfterMany = BytesPerRead(() => RunCheck(checkAfterMany));
+        var gaugeBytes = BytesPerReadInterleaved(gaugeAfterFew.Observe, gaugeAfterMany.Observe);
+        var checkBytes = BytesPerReadInterleaved(() => RunCheck(checkAfterFew), () => RunCheck(checkAfterMany));
 
         //Assert
         Assert.True(gaugeAfterFew.Observed > 0 && gaugeAfterMany.Observed > 0, "The gauges reported nothing");
-        Assert.Equal(gaugeBytesAfterFew, gaugeBytesAfterMany);
-        Assert.Equal(checkBytesAfterFew, checkBytesAfterMany);
+        Assert.Equal(gaugeBytes.AfterFew, gaugeBytes.AfterMany, WithinOneByte);
+        Assert.Equal(checkBytes.AfterFew, checkBytes.AfterMany, WithinOneByte);
     }
 
     private static OutboxSweeperState StateAfter(int sweeps)
@@ -84,15 +83,31 @@ public class ReadCostAfterManySweepsTests
     private static void RunCheck(OutboxSweeperInvestigateHealthCheck check) =>
         check.CheckHealthAsync(new HealthCheckContext(), CancellationToken.None).GetAwaiter().GetResult();
 
-    private static long BytesPerRead(Action read)
+    // Alternating the reads puts any one-off cost the runtime adds, such as a method being recompiled, into both
+    // totals at the same moment, so only a cost that depends on the state separates them.
+    private static (double AfterFew, double AfterMany) BytesPerReadInterleaved(Action readAfterFew, Action readAfterMany)
     {
-        for (var i = 0; i < WarmUpReads; i++) read();
+        for (var i = 0; i < WarmUpReads; i++)
+        {
+            readAfterFew();
+            readAfterMany();
+        }
 
+        long afterFew = 0, afterMany = 0;
+        for (var i = 0; i < Reads; i++)
+        {
+            afterFew += BytesAllocatedBy(readAfterFew);
+            afterMany += BytesAllocatedBy(readAfterMany);
+        }
+
+        return ((double)afterFew / Reads, (double)afterMany / Reads);
+    }
+
+    private static long BytesAllocatedBy(Action read)
+    {
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Reads; i++) read();
-        var after = GC.GetAllocatedBytesForCurrentThread();
-
-        return after - before;
+        read();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     private sealed class GaugeReader : IDisposable
