@@ -8,8 +8,13 @@
     "src/Paramore.Brighter/Paramore.Brighter.csproj",
     "src/Paramore.Brighter.ServiceActivator/Paramore.Brighter.ServiceActivator.csproj"
   ],
+  // The in-memory and DI-extension suites need no infrastructure, and they pin core behaviour the
+  // core suite doesn't: the in-memory scheduler, outbox, inbox and consumer, and the handler and
+  // mapper factories. They add about seven minutes to a full run and about five points to the score.
   "test-projects": [
-    "tests/Paramore.Brighter.Core.Tests/Paramore.Brighter.Core.Tests.csproj"
+    "tests/Paramore.Brighter.Core.Tests/Paramore.Brighter.Core.Tests.csproj",
+    "tests/Paramore.Brighter.InMemory.Tests/Paramore.Brighter.InMemory.Tests.csproj",
+    "tests/Paramore.Brighter.Extensions.Tests/Paramore.Brighter.Extensions.Tests.csproj"
   ],
 
   // CI tests the Release build, so mutate what ships: #if DEBUG code is left out of the score.
