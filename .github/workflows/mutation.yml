@@ -1,0 +1,122 @@
+name: Mutation tests
+# Mutation tests the core (Paramore.Brighter and Paramore.Brighter.ServiceActivator) against the
+# core, in-memory and extensions suites with mutato (https://mutato.dev). What is mutated, and how, lives in
+# .mutato/config.jsonc; this workflow only decides when, and over how much of the code.
+#
+# - A pull request mutates only the lines it changes (--since), so it costs a build, the coverage
+#   pass and a few mutants, and reports survivors on the lines the reviewer is looking at.
+# - Every night, and on a manual run, the whole core is mutated and every verdict is observed
+#   afresh. The run history it saves doesn't stand in for any verdict; it only orders the tests,
+#   so the test that killed a mutant last time runs first, and saves re-reading the unmutated pass.
+# The run history is saved under master's cache scope, which every pull request can restore.
+#
+# Results land in three places: the job summary (score and survivors), an artifact of the run
+# (the HTML report, linked from the summary), and, on a pull request from a branch of this
+# repository, the pull request's Artifacts tab. A pull request from a fork gets a read-only token,
+# so mutato skips the Artifacts tab there and the summary links the run's artifact instead.
+
+on:
+  pull_request:
+    branches: [ master ]
+    paths:
+      - 'src/Paramore.Brighter/**'
+      - 'src/Paramore.Brighter.ServiceActivator/**'
+      - 'tests/Paramore.Brighter.Core.Tests/**'
+      - 'tests/Paramore.Brighter.InMemory.Tests/**'
+      - 'tests/Paramore.Brighter.Extensions.Tests/**'
+      - '.mutato/**'
+      - '.github/workflows/mutation.yml'
+  schedule:
+    - cron: '30 2 * * *' # nightly, 02:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # mutato publishes its report and summary to the pull request's Artifacts tab
+
+concurrency:
+  # A new push to a pull request supersedes the run on its previous head. Full runs on master
+  # queue instead, so each one finishes and saves its history.
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  mutato:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # a full run takes about 15 minutes; the slowest hosted runner seen took 19
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # --since needs the base branch's history
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
+      # mutato's run history (each mutant's last verdict and the test that killed it) and its
+      # precompiled test assemblies. Cached between runs below.
+      - name: Locate mutato cache
+        run: echo "MUTATO_CACHE_DIR=$RUNNER_TEMP/mutato-cache" >> "$GITHUB_ENV"
+
+      # Restore only: the CI workflow's build job owns saving this cache.
+      - name: Restore NuGet packages cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.nuget/packages
+          key: Linux-nuget-${{ hashFiles('**/Directory.Packages.props') }}
+          restore-keys: |
+            Linux-nuget-
+
+      # A GitHub cache can't be overwritten, so each run saves under its own key and the next run
+      # restores the newest by prefix: this ref's own history first, else master's (a pull request
+      # can read its base branch's caches).
+      - name: Restore mutato history
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.MUTATO_CACHE_DIR }}
+          key: mutato-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            mutato-${{ runner.os }}-${{ github.ref_name }}-
+            mutato-${{ runner.os }}-master-
+
+      # GitHub gives the token that uploads artifacts only to JavaScript and container actions, not
+      # to a run: step. This hands it on, so mutato can upload its HTML report as an artifact of the
+      # run. Keep it directly before the mutato step: every later step can read the token.
+      - name: Enable automated report artifact upload
+        uses: actions/github-script@v9
+        with:
+          script: |
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN);
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL);
+
+      # -w 6: the suites' tests mostly wait (the coverage pass keeps a fraction of one core busy), so
+      # six workers on the runner's four cores fill the idle cores without changing verdicts. At
+      # eight, timing-sensitive tests start failing under contention.
+      - name: Mutation test (changed lines)
+        if: github.event_name == 'pull_request'
+        run: dotnet tool run mutato --since origin/${{ github.base_ref }} --plain -w 6
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # the reports on the pull request's Artifacts tab
+
+      - name: Mutation test (whole core)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: dotnet tool run mutato --plain -w 6
+
+      # always(): a run that fails or is cancelled still keeps what it learned.
+      - name: Save mutato history
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.MUTATO_CACHE_DIR }}
+          key: mutato-${{ runner.os }}-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
