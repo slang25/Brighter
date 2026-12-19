@@ -60,15 +60,16 @@ namespace Paramore.Brighter
         }
 
         /// <summary>
-        /// Asynchronously commits the current transaction.
+        /// Commits the current transaction and closes it, as <see cref="Commit"/> does.
         /// </summary>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the commit operation.</param>
-        /// <returns>A task representing the asynchronous commit operation.</returns>
+        /// <returns>A task representing the commit operation.</returns>
         public Task CommitAsync(CancellationToken cancellationToken = default)
         {
             if (_transaction is null)
                 return Task.CompletedTask;
-            return Task.Factory.FromAsync(_transaction.BeginCommit, _transaction.EndCommit, null, TaskCreationOptions.RunContinuationsAsynchronously);
+            Commit();
+            return Task.CompletedTask;
         }
 
         /// <summary>
