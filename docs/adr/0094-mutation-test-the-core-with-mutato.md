@@ -176,7 +176,8 @@ test project outside the three suites.
 Their suites need no infrastructure. A transport or store suite needs a live broker or database, and
 a mutation run starts thousands of test processes. The relational outbox and inbox base classes in
 the core are excluded for the same reason. No core test reaches them, so their mutants could only be
-reported as not covered.
+reported as not covered. The obsolete `TimeoutPolicyHandler` is excluded too: its tests have been
+skipped since 2020, pending a move to Polly's timeout, so its mutants would also only be not covered.
 
 #### Why three suites, in that order?
 
