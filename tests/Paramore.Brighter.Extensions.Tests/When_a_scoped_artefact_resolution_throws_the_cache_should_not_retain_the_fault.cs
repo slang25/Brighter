@@ -173,7 +173,7 @@ public class ScopedArtefactCacheFaultEvictionTests
         // the retryers are not started until all four signals have landed, so none of them can begin
         // that call after healing has already happened.
         var losers = Enumerable.Range(0, loserCount)
-            .Select(_ => Task.Run(() =>
+            .Select(_ => DedicatedThread.Run(() =>
             {
                 startBarrier.SignalAndWait();
                 losersReady.Signal();

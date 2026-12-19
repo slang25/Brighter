@@ -1,0 +1,54 @@
+#region Licence
+/* The MIT License (MIT)
+Copyright © 2026 Stuart Lang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE. */
+#endregion
+
+using System.Collections.Generic;
+using Paramore.Brighter.Core.Tests.CommandProcessors.TestDoubles;
+using Xunit;
+
+namespace Paramore.Brighter.Core.Tests.CommandProcessors.PublicationFinder;
+
+public class PublicationTopicAttributeTests
+{
+    [Fact]
+    public void When_the_request_type_carries_a_publication_topic_should_find_the_producer_for_that_topic_and_type()
+    {
+        // Arrange
+        var bus = new InternalBus();
+        var voided = new Publication { Topic = new RoutingKey("invoices"), Type = new CloudEventsType("invoice.voided") };
+        var raised = new Publication { Topic = new RoutingKey("invoices"), Type = new CloudEventsType("invoice.raised") };
+        var byRequestType = new Publication { Topic = new RoutingKey("orders"), RequestType = typeof(MyPublicationTopicEvent) };
+        var registry = new ProducerRegistry(new Dictionary<ProducerKey, IAmAMessageProducer>
+        {
+            { new ProducerKey(voided.Topic!, voided.Type), new InMemoryMessageProducer(bus, voided) },
+            { new ProducerKey(raised.Topic!, raised.Type), new InMemoryMessageProducer(bus, raised) },
+            { new ProducerKey(byRequestType.Topic!), new InMemoryMessageProducer(bus, byRequestType) }
+        });
+
+        // Act
+        var found = new FindPublicationByPublicationTopicOrRequestType()
+            .Find<MyPublicationTopicEvent>(registry, new RequestContext());
+
+        // Assert
+        Assert.Same(raised, found);
+    }
+}

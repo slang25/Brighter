@@ -22,6 +22,13 @@
         "csharpier"
       ],
       "rollForward": false
+    },
+    "mutato": {
+      "version": "0.9.7",
+      "commands": [
+        "mutato"
+      ],
+      "rollForward": false
     }
   }
 }
