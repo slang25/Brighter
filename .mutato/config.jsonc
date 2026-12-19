@@ -29,12 +29,15 @@
   // The relational outbox and inbox base classes are exercised only by the database suites
   // (MSSQL, MySQL, Postgres, Sqlite), which need a live database. No core test reaches them, so
   // their mutants would only ever be no-cover and drag the score.
+  // TimeoutPolicyHandler is obsolete: its tests have been skipped since 2020 as fragile, pending a
+  // move to Polly's timeout, so its mutants would also only ever be no-cover.
   "exclude-files": [
     "**/RelationDatabaseOutbox.cs",
     "**/RelationalDatabaseInbox.cs",
     "**/RelationalDatabaseConfiguration.cs",
     "**/RelationalDbConnectionProvider.cs",
-    "**/RelationalDbTransactionProvider.cs"
+    "**/RelationalDbTransactionProvider.cs",
+    "**/Policies/Handlers/TimeoutPolicyHandler.cs"
   ],
 
   // Brighter logs through source-generated [LoggerMessage] methods on a nested Log class. Removing
