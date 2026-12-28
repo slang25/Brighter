@@ -49,9 +49,11 @@
   // This test asserts the sweeper state allocates nothing over ten thousand sweeps. mutato runs the
   // suites as precompiled (ReadyToRun) code, which can keep an allocation the JIT removes, so the
   // test can fail the unmutated baseline and stop the whole run. It pins allocation, not behaviour
-  // a mutant changes, so leaving it out costs no verdict worth having.
-  "exclude-test-classes": [
-    "Paramore.Brighter.Core.Tests.Observability.SweeperState.SweeperStateAllocationTests"
+  // a mutant changes, so leaving it out costs no verdict worth having. It is left out by method, not
+  // by class: on TUnit, leaving out a class makes each cold run name every other class on its command
+  // line, which is longer than Linux allows for one argument.
+  "exclude-tests": [
+    "Paramore.Brighter.Core.Tests.Observability.SweeperState.SweeperStateAllocationTests.When_the_sweeper_state_is_driven_through_ten_thousand_sweeps_should_allocate_nothing"
   ],
 
   // The HTML report is written by default; the JSON is the Stryker schema, for any Stryker
