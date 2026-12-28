@@ -29,8 +29,7 @@ using System.Transactions;
 using Microsoft.Extensions.Time.Testing;
 using Paramore.Brighter.CircuitBreaker;
 using Paramore.Brighter.Core.Tests.CircuitBreaker.Distributed.TestDoubles;
-using Paramore.Brighter.Extensions;
-using Polly.Registry;
+using Paramore.Brighter.Core.Tests.TestDoubles;
 using TUnit.Assertions.Enums;
 
 namespace Paramore.Brighter.Core.Tests.CircuitBreaker.Distributed;
@@ -50,7 +49,7 @@ public class ClearOutboxBatchTests
             {
                 [_orders] = new TopicFailingProducerAsync(_orders, fails: true)
             }),
-            new ResiliencePipelineRegistry<string>().AddBrighterDefault(),
+            DefaultResiliencePipelines.SkippingRetryDelays(),
             new MessageMapperRegistry(new SimpleMessageMapperFactory(_ => null!), null),
             new EmptyMessageTransformerFactory(),
             new EmptyMessageTransformerFactoryAsync(),
