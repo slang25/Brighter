@@ -46,6 +46,14 @@
   // own mutants are left out.
   "ignore-methods": ["Log.*"],
 
+  // This test asserts the sweeper state allocates nothing over ten thousand sweeps. mutato runs the
+  // suites as precompiled (ReadyToRun) code, which can keep an allocation the JIT removes, so the
+  // test can fail the unmutated baseline and stop the whole run. It pins allocation, not behaviour
+  // a mutant changes, so leaving it out costs no verdict worth having.
+  "exclude-test-classes": [
+    "Paramore.Brighter.Core.Tests.Observability.SweeperState.SweeperStateAllocationTests"
+  ],
+
   // The HTML report is written by default; the JSON is the Stryker schema, for any Stryker
   // viewer or dashboard.
   "json-report": ".mutato/reports/mutation-report.json"
